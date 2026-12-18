@@ -1,7 +1,7 @@
 
 name: Prueba de Telegram
 
-on: [workflow_dispatch]
+'on': [workflow_dispatch, push]
 
 jobs:
   enviar-mensaje:
@@ -15,4 +15,4 @@ jobs:
           curl -sS -X POST \
             "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🚀 BTC Monitor SV conectado correctamente. ¡Las alertas de Bitcoin están en preparación!"
+            --data-urlencode "text=BTC Monitor SV conectado correctamente. Las alertas están en preparación."
