@@ -9,6 +9,9 @@ jobs:
   telegram:
     runs-on: ubuntu-latest
     steps:
-      - name: Ejecutar monitor
+      - name: Obtener ID del chat
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          echo "BTC Monitor SV iniciado"
+          curl -s "https://api.telegram.org/bot${BOT_TOKEN}/getUpdates" \
+          | python -c "import sys,json; d=json.load(sys.stdin); [print('Chat ID:',x['message']['chat']['id']) for x in d.get('result',[]) if 'message' in x]"
