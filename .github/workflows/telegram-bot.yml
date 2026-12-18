@@ -2,16 +2,18 @@ name: BTC Monitor SV - Telegram
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "*/10 * * * *"
 
 jobs:
   telegram:
     runs-on: ubuntu-latest
     steps:
-      - name: Obtener ID del chat
+      - name: Enviar mensaje de prueba
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          curl -s "https://api.telegram.org/bot${BOT_TOKEN}/getUpdates" \
-          | python -c "import sys,json; d=json.load(sys.stdin); [print('Chat ID:',x['message']['chat']['id']) for x in d.get('result',[]) if 'message' in x]"
+          curl --fail --silent --show-error \
+            --request POST \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🚀 BTC Monitor SV conectado correctamente. ¡Tu monitor está listo!"
