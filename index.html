@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>BTC Monitor SV</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #101827;
+      color: #f8fafc;
+      font-family: Arial, sans-serif;
+    }
+    header { text-align: center; margin-bottom: 25px; }
+    header h1 { color: #f7931a; margin-bottom: 5px; }
+    .card {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 16px;
+    }
+    .price { font-size: 35px; font-weight: bold; color: #f7931a; }
+    .green { color: #22c55e; }
+    input, button {
+      width: 100%;
+      padding: 13px;
+      border: 0;
+      border-radius: 9px;
+      margin-top: 10px;
+      font-size: 16px;
+    }
+    input { background: #334155; color: white; }
+    button {
+      background: #f7931a;
+      color: #111827;
+      font-weight: bold;
+    }
+    .muted { color: #94a3b8; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>₿ BTC MONITOR SV</h1>
+    <p class="muted">Tu monitor de Bitcoin en El Salvador</p>
+  </header>
+
+  <div class="card">
+    <p>PRECIO ACTUAL DE BITCOIN</p>
+    <div class="price" id="price">Cargando...</div>
+    <p id="change" class="green">Consultando mercado...</p>
+    <p class="muted" id="updated"></p>
+    <button onclick="obtenerPrecio()">Actualizar precio</button>
+  </div>
+
+  <div class="card">
+    <h3>🔔 Mi alerta de precio</h3>
+    <input id="alertPrice" type="number" placeholder="Ejemplo: 90000">
+    <button onclick="crearAlerta()">Guardar alerta</button>
+    <p id="alertStatus" class="muted">Sin alerta configurada</p>
+  </div>
+
+  <div class="card">
+    <h3>💰 Mi inversión</h3>
+    <input id="investment" type="number" placeholder="Cantidad invertida en USD">
+    <input id="btcAmount" type="number" step="any" placeholder="BTC que posees">
+    <button onclick="calcularInversion()">Calcular valor</button>
+    <h2 id="investmentResult">Valor: --</h2>
+    <p id="profit" class="muted"></p>
+  </div>
+
+  <div class="card">
+    <h3>📊 Mercado</h3>
+    <p>Moneda: Bitcoin (BTC)</p>
+    <p>Divisa: Dólar estadounidense (USD)</p>
+    <p class="muted">Datos de mercado mediante CoinGecko.</p>
+  </div>
+
+  <script>
+    let precioBTC = 0;
+    let alerta = 0;
+
+    async function obtenerPrecio() {
+      document.getElementById("price").textContent = "Cargando...";
+      try {
+        const respuesta = await fetch(
+          "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true"
+        );
+        if (!respuesta.ok) throw new Error("Error de conexión");
+        const datos = await respuesta.json();
+        precioBTC = datos.bitcoin.usd;
+        const cambio = datos.bitcoin.usd_24h_change;
+        document.getElementById("price").textContent =
+          "$" + precioBTC.toLocaleString("en-US");
+        document.getElementById("change").textContent =
+          (cambio >= 0 ? "▲ +" : "▼ ") + cambio.toFixed(2) + "% (24 horas)";
+        document.getElementById("change").style.color =
+          cambio >= 0 ? "#22c55e" : "#ef4444";
+        document.getElementById("updated").textContent =
+          "Actualizado: " + new Date().toLocaleTimeString();
+        comprobarAlerta();
+      } catch (error) {
+        document.getElementById("price").textContent = "No disponible";
+        document.getElementById("updated").textContent =
+          "No se pudo conectar. Intenta nuevamente.";
+      }
+    }
+
+    function crearAlerta() {
+      alerta = Number(document.getElementById("alertPrice").value);
+      if (!alerta || alerta <= 0) {
+        alert("Introduce un precio válido");
+        return;
+      }
+      document.getElementById("alertStatus").textContent =
+        "Alerta guardada: $" + alerta.toLocaleString("en-US");
+    }
+
+    function comprobarAlerta() {
+      if (alerta && precioBTC >= alerta) {
+        document.getElementById("alertStatus").textContent =
+          "¡Bitcoin alcanzó tu precio objetivo!";
+      } else if (alerta && precioBTC <= alerta) {
+        document.getElementById("alertStatus").textContent =
+          "Bitcoin está en o por debajo de tu objetivo.";
+      }
+    }
+
+    function calcularInversion() {
+      const invertido = Number(document.getElementById("investment").value);
+      const cantidad = Number(document.getElementById("btcAmount").value);
+      if (!invertido || !cantidad || cantidad <= 0) {
+        alert("Introduce tu inversión y cantidad de BTC");
+        return;
+      }
+      const valor = cantidad * precioBTC;
+      const ganancia = valor - invertido;
+      document.getElementById("investmentResult").textContent =
+        "Valor: $" + valor.toLocaleString("en-US", {maximumFractionDigits: 2});
+      document.getElementById("profit").textContent =
+        (ganancia >= 0 ? "Ganancia: $" : "Pérdida: $") +
+        Math.abs(ganancia).toFixed(2);
+    }
+
+    obtenerPrecio();
+    setInterval(obtenerPrecio, 60000);
+  </script>
+</body>
+</html>
