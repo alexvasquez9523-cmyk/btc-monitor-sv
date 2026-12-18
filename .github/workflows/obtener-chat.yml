@@ -1,12 +1,13 @@
 name: Obtener ID de Telegram
 
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
 
 jobs:
   obtener-chat:
     runs-on: ubuntu-latest
     steps:
-      - name: Consultar mensajes de Telegram
+      - name: Consultar mensajes
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
