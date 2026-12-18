@@ -1,1 +1,69 @@
+name: Alertas BTC Monitor SV
+
+'on':
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  revisar-bitcoin:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Revisar precio y enviar alertas
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          import urllib.parse
+
+          url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true"
+
+          with urllib.request.urlopen(url, timeout=20) as response:
+              data = json.loads(response.read())
+
+          btc = data["bitcoin"]
+          precio = btc["usd"]
+          cambio = btc.get("usd_24h_change", 0)
+
+          print(f"Precio BTC: ${precio:,.2f}")
+          print(f"Cambio 24h: {cambio:.2f}%")
+
+          if abs(cambio) >= 3:
+              direccion = "subió" if cambio > 0 else "bajó"
+              mensaje = (
+                  f"🚨 BTC Monitor SV\n\n"
+                  f"Bitcoin {direccion} {abs(cambio):.2f}% en 24 horas.\n"
+                  f"Precio actual: ${precio:,.2f}\n"
+                  f"Umbral configurado: 3%"
+              )
+
+              token = os.environ["BOT_TOKEN"]
+              chat_id = os.environ["CHAT_ID"]
+
+              payload = urllib.parse.urlencode({
+                  "chat_id": chat_id,
+                  "text": mensaje
+              }).encode()
+
+              request = urllib.request.Request(
+                  f"https://api.telegram.org/bot{token}/sendMessage",
+                  data=payload
+              )
+
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  print(response.read().decode())
+          else:
+              print("Sin alerta: movimiento menor al 3%.")
+          PY
 
