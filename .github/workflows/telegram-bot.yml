@@ -1,0 +1,14 @@
+name: BTC Monitor SV - Telegram
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"
+
+jobs:
+  telegram:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ejecutar monitor
+        run: |
+          echo "BTC Monitor SV iniciado"
