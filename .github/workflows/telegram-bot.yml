@@ -38,12 +38,18 @@ jobs:
           python3 - <<'PY'
           import json
           import os
+          import time
           import urllib.request
           import urllib.parse
 
           token = os.environ["BOT_TOKEN"]
           chat_id = str(os.environ["CHAT_ID"])
           url = f"https://api.telegram.org/bot{token}"
+
+          ANALISIS_URL = (
+              "https://alexvasquez9523-cmyk.github.io/"
+              "btc-monitor-sv/analysis.json"
+          )
 
           with open("updates.json", encoding="utf-8") as f:
               data = json.load(f)
@@ -101,6 +107,56 @@ jobs:
                   "Fuente: CoinGecko"
               )
 
+          def obtener_analisis():
+              consulta = urllib.parse.urlencode({
+                  "actualizacion": int(time.time())
+              })
+
+              req = urllib.request.Request(
+                  ANALISIS_URL + "?" + consulta,
+                  headers={
+                      "User-Agent": "BTC-Monitor-SV/1.0",
+                      "Cache-Control": "no-cache"
+                  }
+              )
+
+              with urllib.request.urlopen(req, timeout=20) as respuesta:
+                  btc = json.load(respuesta)
+
+              precio = float(btc["precio_usd"])
+              cambio = float(btc["cambio_24h_pct"])
+              confianza = btc["confianza_modelo"]
+              rsi = btc.get("rsi_14")
+              macd = btc.get("macd")
+              soporte = float(btc["soporte_24h"])
+              resistencia = float(btc["resistencia_24h"])
+
+              rsi_texto = (
+                  f"{float(rsi):.2f}" if rsi is not None else "No disponible"
+              )
+
+              macd_texto = (
+                  f"{float(macd):,.2f}" if macd is not None else "No disponible"
+              )
+
+              return (
+                  "📊 BTC MONITOR SV - ANALISIS\n\n"
+                  f"₿ Precio: ${precio:,.2f}\n"
+                  f"Cambio 24h: {cambio:+.2f}%\n\n"
+                  f"Tendencia: {btc['tendencia']}\n"
+                  f"Escenario 24h: {btc['escenario_24h']}\n"
+                  f"Confianza experimental: {confianza}/100\n\n"
+                  f"RSI 14: {rsi_texto}\n"
+                  f"MACD: {macd_texto}\n\n"
+                  f"🟢 Soporte: ${soporte:,.2f}\n"
+                  f"🔴 Resistencia: ${resistencia:,.2f}\n\n"
+                  f"Actualizado UTC:\n{btc['actualizado_utc']}\n\n"
+                  f"Fuente: {btc.get('fuente', 'BTC Monitor SV')}\n"
+                  "⚠️ Escenario experimental. "
+                  "No representa una probabilidad garantizada "
+                  "ni una recomendación de inversión."
+              )
+
           for update in updates:
               mensaje = update.get("message", {})
               texto = mensaje.get("text", "")
@@ -122,6 +178,7 @@ jobs:
               try:
                   if comando == "/start":
                       reconocidos += 1
+
                       enviar(
                           "🚀 BTC Monitor SV está activo.\n\n"
                           "Comandos disponibles:\n"
@@ -133,6 +190,7 @@ jobs:
 
                   elif comando == "/precio":
                       reconocidos += 1
+
                       try:
                           enviar(obtener_precio())
                       except Exception:
@@ -143,30 +201,41 @@ jobs:
 
                   elif comando == "/alertas":
                       reconocidos += 1
+
                       enviar(
                           "🔔 ALERTAS BTC\n\n"
-                          "El sistema de alertas está en preparación.\n"
-                          "Todavía no hay niveles automáticos activos."
+                          "Niveles previstos de seguimiento:\n"
+                          "📉 Caídas: -2%, -5%, -8%, -12%\n"
+                          "📈 Subidas: +3%, +7%, +10%\n\n"
+                          "Las notificaciones automáticas "
+                          "todavía están en preparación."
                       )
 
                   elif comando == "/analisis":
                       reconocidos += 1
-                      enviar(
-                          "📊 BTC MONITOR SV\n\n"
-                          "Monitor conectado.\n"
-                          "Consulta /precio para conocer la cotización "
-                          "actual de Bitcoin.\n\n"
-                          "El análisis automático está en preparación."
-                      )
+
+                      try:
+                          enviar(obtener_analisis())
+                      except Exception as error:
+                          print(
+                              "Error al obtener análisis:",
+                              type(error).__name__
+                          )
+
+                          enviar(
+                              "⚠️ No se pudo consultar el análisis.\n"
+                              "Intenta nuevamente en unos minutos."
+                          )
 
                   elif comando == "/ayuda":
                       reconocidos += 1
+
                       enviar(
                           "📖 COMANDOS BTC MONITOR SV\n\n"
                           "/start - Iniciar bot\n"
                           "/precio - Precio de Bitcoin\n"
                           "/alertas - Niveles de seguimiento\n"
-                          "/analisis - Estado del mercado\n"
+                          "/analisis - Análisis del mercado\n"
                           "/ayuda - Mostrar comandos"
                       )
 
@@ -176,7 +245,10 @@ jobs:
                   respondidos += 1
 
               except Exception as error:
-                  print("Error al responder un comando:", type(error).__name__)
+                  print(
+                      "Error al responder un comando:",
+                      type(error).__name__
+                  )
                   raise
 
           print(f"Actualizaciones recibidas: {total}")
