@@ -2,18 +2,103 @@ name: BTC Monitor SV - Telegram
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
 
 jobs:
   telegram:
     runs-on: ubuntu-latest
     steps:
-      - name: Enviar mensaje de prueba
+      - name: Responder comandos de Telegram
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          curl --fail --silent --show-error \
-            --request POST \
-            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🚀 BTC Monitor SV conectado correctamente. ¡Tu monitor está listo!"
+          set -e
+
+          if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then
+            echo "Faltan secretos de Telegram"
+            exit 1
+          fi
+
+          URL="https://api.telegram.org/bot${BOT_TOKEN}"
+
+          UPDATES=$(curl -fsS "$URL/getUpdates?limit=20&timeout=0")
+
+          echo "$UPDATES" > updates.json
+
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse, urllib.error
+
+          token = os.environ["BOT_TOKEN"]
+          chat_id = str(os.environ["CHAT_ID"])
+          url = f"https://api.telegram.org/bot{token}"
+
+          with open("updates.json") as f:
+              data = json.load(f)
+
+          if not data.get("ok"):
+              raise SystemExit("Telegram no pudo entregar los mensajes")
+
+          updates = data.get("result", [])
+          offset = max((u["update_id"] for u in updates), default=-1) + 1
+
+          def send(text):
+              body = urllib.parse.urlencode({
+                  "chat_id": chat_id,
+                  "text": text
+              }).encode()
+              req = urllib.request.Request(url + "/sendMessage", data=body)
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  result = json.load(r)
+                  if not result.get("ok"):
+                      raise RuntimeError("No se pudo enviar el mensaje")
+
+          for update in updates:
+              message = update.get("message", {})
+              text = message.get("text", "")
+              sender_chat = str(message.get("chat", {}).get("id", ""))
+
+              if sender_chat != chat_id or not text.startswith("/"):
+                  continue
+
+              command = text.split()[0].split("@")[0].lower()
+
+              if command == "/start":
+                  send("🚀 BTC Monitor SV está activo.\n\nUsa /precio, /alertas, /analisis o /ayuda.")
+
+              elif command == "/precio":
+                  req = urllib.request.Request(
+                      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true",
+                      headers={"User-Agent": "BTC-Monitor-SV/1.0"}
+                  )
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      btc = json.load(r)["bitcoin"]
+                  send(
+                      f"₿ BITCOIN AHORA\n"
+                      f"Precio: ${btc['usd']:,.2f}\n"
+                      f"Cambio 24h: {btc.get('usd_24h_change', 0):+.2f}%"
+                  )
+
+              elif command == "/alertas":
+                  send("🔔 NIVELES DE ALERTA BTC\n$44,000\n$42,000\n$40,000\n$49,000\n\nEstos son niveles de seguimiento, no señales garantizadas.")
+
+              elif command == "/analisis":
+                  send("📊 BTC Monitor SV\nConsulta /precio para ver la cotización actual. El análisis automático está en preparación.")
+
+              elif command == "/ayuda":
+                  send("Comandos disponibles:\n/start - Iniciar\n/precio - Precio BTC\n/alertas - Niveles de seguimiento\n/analisis - Estado del mercado\n/ayuda - Ayuda")
+
+          if updates:
+              req = urllib.request.Request(
+                  url + "/getUpdates",
+                  data=urllib.parse.urlencode({"offset": offset}).encode()
+              )
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  json.load(r)
+
+          print(f"Mensajes revisados: {len(updates)}")
+          PY
