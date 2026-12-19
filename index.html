@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -17,6 +16,7 @@ header h1{color:#f7931a}
 .muted{color:#94a3b8;font-size:13px}
 .green{color:#22c55e}
 .red{color:#ef4444}
+.orange{color:#f7931a}
 input,button{width:100%;padding:13px;border:0;border-radius:9px;margin-top:10px;font-size:15px}
 input{background:#334155;color:white}
 button{background:#f7931a;color:#111827;font-weight:bold}
@@ -24,6 +24,13 @@ button{background:#f7931a;color:#111827;font-weight:bold}
 .periods button{font-size:12px;padding:11px 3px;background:#334155;color:white}
 .periods button.active{background:#f7931a;color:#111827}
 .chart-wrap{position:relative;height:270px;width:100%;margin-top:15px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{background:#334155;padding:13px;border-radius:10px;min-width:0}
+.metric small{display:block;color:#94a3b8;margin-bottom:7px}
+.metric strong{font-size:19px;overflow-wrap:anywhere}
+.scenario{font-size:25px;font-weight:bold}
+.confidence{height:10px;background:#334155;border-radius:20px;overflow:hidden;margin-top:10px}
+.confidence div{height:100%;background:#f7931a;width:0%;transition:width .3s}
 </style>
 </head>
 <body>
@@ -39,6 +46,36 @@ button{background:#f7931a;color:#111827;font-weight:bold}
 <p id="change">Consultando mercado...</p>
 <p class="muted" id="updated"></p>
 <button onclick="obtenerPrecio()">Actualizar precio</button>
+</div>
+
+<div class="card">
+<h3>🤖 Análisis inteligente BTC</h3>
+<p class="muted">Datos generados por el motor de análisis de BTC Monitor SV.</p>
+<p class="muted">ESCENARIO PRÓXIMAS 24 HORAS</p>
+<div id="scenario" class="scenario">Cargando...</div>
+<p id="trend" class="muted">Esperando análisis...</p>
+
+<div class="metric">
+<small>Confianza experimental del modelo</small>
+<strong id="confidence">--/100</strong>
+<div class="confidence"><div id="confidenceBar"></div></div>
+</div>
+
+<div class="metrics" style="margin-top:10px">
+<div class="metric"><small>RSI 14</small><strong id="rsi">--</strong></div>
+<div class="metric"><small>MACD</small><strong id="macd">--</strong></div>
+<div class="metric"><small>Señal MACD</small><strong id="macdSignal">--</strong></div>
+<div class="metric"><small>Cambio 24 horas</small><strong id="analysisChange">--</strong></div>
+<div class="metric"><small>Soporte 24 h</small><strong id="support">--</strong></div>
+<div class="metric"><small>Resistencia 24 h</small><strong id="resistance">--</strong></div>
+<div class="metric"><small>Volumen actual</small><strong id="volume">--</strong></div>
+<div class="metric"><small>Promedio volumen</small><strong id="averageVolume">--</strong></div>
+</div>
+
+<p class="muted" id="analysisUpdated">Cargando fecha del análisis...</p>
+<p class="muted" id="analysisStatus">Conectando con analysis.json...</p>
+<p class="muted">La confianza es una puntuación experimental, no una probabilidad ni una garantía de resultados.</p>
+<button onclick="obtenerAnalisis()">Actualizar análisis</button>
 </div>
 
 <div class="card">
@@ -83,6 +120,51 @@ let precioBTC=0;
 let alerta=0;
 let btcChart=null;
 
+function formatoUSD(valor){
+return "$"+Number(valor).toLocaleString("en-US",{maximumFractionDigits:2});
+}
+
+function formatoVolumen(valor){
+return "$"+Number(valor).toLocaleString("en-US",{notation:"compact",maximumFractionDigits:2});
+}
+
+async function obtenerAnalisis(){
+const estado=document.getElementById("analysisStatus");
+estado.textContent="Actualizando análisis...";
+
+try{
+const r=await fetch("./analysis.json?actualizacion="+Date.now(),{cache:"no-store"});
+if(!r.ok)throw Error("Error HTTP "+r.status);
+
+const d=await r.json();
+
+document.getElementById("scenario").textContent=d.escenario_24h||"--";
+document.getElementById("scenario").className="scenario "+(d.escenario_24h==="ALCISTA"?"green":d.escenario_24h==="BAJISTA"?"red":"orange");
+
+document.getElementById("trend").textContent="Tendencia: "+(d.tendencia||"--");
+document.getElementById("confidence").textContent=d.confianza_modelo+"/100";
+document.getElementById("confidenceBar").style.width=Math.max(0,Math.min(100,Number(d.confianza_modelo)||0))+"%";
+document.getElementById("rsi").textContent=d.rsi_14??"--";
+document.getElementById("macd").textContent=Number(d.macd).toFixed(2);
+document.getElementById("macdSignal").textContent=Number(d.macd_senal).toFixed(2);
+
+const cambio=document.getElementById("analysisChange");
+cambio.textContent=(d.cambio_24h_pct>=0?"+":"")+d.cambio_24h_pct+"%";
+cambio.className=d.cambio_24h_pct>=0?"green":"red";
+
+document.getElementById("support").textContent=formatoUSD(d.soporte_24h);
+document.getElementById("resistance").textContent=formatoUSD(d.resistencia_24h);
+document.getElementById("volume").textContent=formatoVolumen(d.volumen_actual);
+document.getElementById("averageVolume").textContent=formatoVolumen(d.volumen_medio_24h);
+
+document.getElementById("analysisUpdated").textContent="Último análisis: "+new Date(d.actualizado_utc).toLocaleString("es-SV");
+estado.textContent="Análisis cargado correctamente · "+(d.fuente||"Fuente no indicada");
+
+}catch(e){
+estado.textContent="No se pudo cargar el análisis: "+e.message;
+}
+}
+
 async function obtenerPrecio(){
 try{
 const r=await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true");
@@ -90,7 +172,7 @@ if(!r.ok)throw Error("Error API");
 const d=await r.json();
 precioBTC=d.bitcoin.usd;
 const cambio=d.bitcoin.usd_24h_change;
-document.getElementById("price").textContent="$"+precioBTC.toLocaleString("en-US");
+document.getElementById("price").textContent=formatoUSD(precioBTC);
 const c=document.getElementById("change");
 c.textContent=(cambio>=0?"▲ +":"▼ ")+cambio.toFixed(2)+"% (24 horas)";
 c.className=cambio>=0?"green":"red";
@@ -109,44 +191,28 @@ document.getElementById("chartStatus").textContent="Cargando historial...";
 
 try{
 if(typeof Chart==="undefined")throw Error("No se pudo cargar Chart.js");
-
 const url="https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days="+dias;
 const r=await fetch(url);
 if(!r.ok)throw Error("Error API: "+r.status);
-
 const d=await r.json();
 if(!d.prices||!d.prices.length)throw Error("No hay datos");
 
 const etiquetas=d.prices.map(p=>{
 const f=new Date(p[0]);
-return dias===1
-?f.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})
-:f.toLocaleDateString();
+return dias===1?f.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):f.toLocaleDateString();
 });
-
 const valores=d.prices.map(p=>p[1]);
-const canvas=document.getElementById("btcChart");
-
 if(btcChart)btcChart.destroy();
 
-btcChart=new Chart(canvas,{
+btcChart=new Chart(document.getElementById("btcChart"),{
 type:"line",
-data:{
-labels:etiquetas,
-datasets:[{
-label:"Precio BTC USD",
-data:valores,
-borderColor:"#f7931a",
-backgroundColor:"rgba(247,147,26,0.15)",
-fill:true,
-tension:0.25,
-pointRadius:0,
-borderWidth:2
-}]
-},
+data:{labels:etiquetas,datasets:[{
+label:"Precio BTC USD",data:valores,
+borderColor:"#f7931a",backgroundColor:"rgba(247,147,26,0.15)",
+fill:true,tension:0.25,pointRadius:0,borderWidth:2
+}]},
 options:{
-responsive:true,
-maintainAspectRatio:false,
+responsive:true,maintainAspectRatio:false,
 plugins:{legend:{display:false}},
 scales:{
 x:{ticks:{color:"#94a3b8",maxTicksLimit:6},grid:{display:false}},
@@ -154,9 +220,7 @@ y:{ticks:{color:"#94a3b8",callback:v=>"$"+v.toLocaleString()},grid:{color:"#3341
 }
 }
 });
-
 document.getElementById("chartStatus").textContent="Historial cargado correctamente · USD";
-
 }catch(e){
 document.getElementById("chartStatus").textContent="No se pudo cargar la gráfica. Error: "+e.message;
 }
@@ -165,16 +229,14 @@ document.getElementById("chartStatus").textContent="No se pudo cargar la gráfic
 function crearAlerta(){
 alerta=Number(document.getElementById("alertPrice").value);
 if(!alerta||alerta<=0){alert("Introduce un precio válido");return;}
-document.getElementById("alertStatus").textContent="Alerta configurada: $"+alerta.toLocaleString("en-US");
+document.getElementById("alertStatus").textContent="Alerta configurada: "+formatoUSD(alerta);
 comprobarAlerta();
 }
 
 function comprobarAlerta(){
 if(!alerta||!precioBTC)return;
 document.getElementById("alertStatus").textContent=
-precioBTC>=alerta
-?"Bitcoin alcanzó o superó tu objetivo."
-:"Esperando que Bitcoin alcance $"+alerta.toLocaleString("en-US");
+precioBTC>=alerta?"Bitcoin alcanzó o superó tu objetivo.":"Esperando que Bitcoin alcance "+formatoUSD(alerta);
 }
 
 function calcularInversion(){
@@ -183,15 +245,17 @@ const cantidad=Number(document.getElementById("btcAmount").value);
 if(!invertido||cantidad<=0||!precioBTC){alert("Introduce los datos y espera el precio de BTC");return;}
 const valor=cantidad*precioBTC;
 const ganancia=valor-invertido;
-document.getElementById("investmentResult").textContent="Valor actual: $"+valor.toLocaleString("en-US",{maximumFractionDigits:2});
+document.getElementById("investmentResult").textContent="Valor actual: "+formatoUSD(valor);
 const p=document.getElementById("profit");
-p.textContent=(ganancia>=0?"Ganancia: $":"Pérdida: $")+Math.abs(ganancia).toFixed(2);
+p.textContent=(ganancia>=0?"Ganancia: ":"Pérdida: ")+formatoUSD(Math.abs(ganancia));
 p.className=ganancia>=0?"green":"red";
 }
 
 obtenerPrecio();
+obtenerAnalisis();
 cambiarPeriodo(1,document.querySelector(".periods button"));
 setInterval(obtenerPrecio,60000);
+setInterval(obtenerAnalisis,300000);
 </script>
 </body>
 </html>
