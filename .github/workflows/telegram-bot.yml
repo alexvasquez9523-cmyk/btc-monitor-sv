@@ -1,4 +1,3 @@
-
 name: BTC Monitor SV - Telegram
 
 on:
@@ -16,94 +15,190 @@ permissions:
 jobs:
   telegram:
     runs-on: ubuntu-latest
+
     steps:
       - name: Responder comandos de Telegram
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
         run: |
           set -e
 
           if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then
-            echo "Faltan secretos de Telegram"
+            echo "ERROR: Faltan los secretos de Telegram."
             exit 1
           fi
 
           URL="https://api.telegram.org/bot${BOT_TOKEN}"
 
-          UPDATES=$(curl -fsS "$URL/getUpdates?limit=20&timeout=0")
-
-          echo "$UPDATES" > updates.json
+          curl -fsS "$URL/getUpdates?limit=100&timeout=0" \
+            -o updates.json
 
           python3 - <<'PY'
-          import json, os, urllib.request, urllib.parse, urllib.error
+          import json
+          import os
+          import urllib.request
+          import urllib.parse
 
           token = os.environ["BOT_TOKEN"]
           chat_id = str(os.environ["CHAT_ID"])
           url = f"https://api.telegram.org/bot{token}"
 
-          with open("updates.json") as f:
+          with open("updates.json", encoding="utf-8") as f:
               data = json.load(f)
 
           if not data.get("ok"):
-              raise SystemExit("Telegram no pudo entregar los mensajes")
+              raise SystemExit("Error al consultar Telegram")
 
           updates = data.get("result", [])
-          offset = max((u["update_id"] for u in updates), default=-1) + 1
 
-          def send(text):
-              body = urllib.parse.urlencode({
+          total = len(updates)
+          comandos = 0
+          reconocidos = 0
+          respondidos = 0
+          ignorados = 0
+
+          def enviar(texto):
+              datos = urllib.parse.urlencode({
                   "chat_id": chat_id,
-                  "text": text
+                  "text": texto
               }).encode()
-              req = urllib.request.Request(url + "/sendMessage", data=body)
-              with urllib.request.urlopen(req, timeout=20) as r:
-                  result = json.load(r)
-                  if not result.get("ok"):
-                      raise RuntimeError("No se pudo enviar el mensaje")
+
+              req = urllib.request.Request(
+                  url + "/sendMessage",
+                  data=datos
+              )
+
+              with urllib.request.urlopen(req, timeout=20) as respuesta:
+                  resultado = json.load(respuesta)
+
+              if not resultado.get("ok"):
+                  raise RuntimeError("Telegram no confirmó el envío")
+
+          def obtener_precio():
+              api = (
+                  "https://api.coingecko.com/api/v3/simple/price"
+                  "?ids=bitcoin&vs_currencies=usd"
+                  "&include_24hr_change=true"
+              )
+
+              req = urllib.request.Request(
+                  api,
+                  headers={"User-Agent": "BTC-Monitor-SV/1.0"}
+              )
+
+              with urllib.request.urlopen(req, timeout=20) as respuesta:
+                  btc = json.load(respuesta)["bitcoin"]
+
+              precio = btc["usd"]
+              cambio = btc.get("usd_24h_change", 0)
+
+              return (
+                  "₿ BITCOIN AHORA\n\n"
+                  f"Precio: ${precio:,.2f}\n"
+                  f"Cambio 24h: {cambio:+.2f}%\n\n"
+                  "Fuente: CoinGecko"
+              )
 
           for update in updates:
-              message = update.get("message", {})
-              text = message.get("text", "")
-              sender_chat = str(message.get("chat", {}).get("id", ""))
+              mensaje = update.get("message", {})
+              texto = mensaje.get("text", "")
+              chat = str(mensaje.get("chat", {}).get("id", ""))
 
-              if sender_chat != chat_id or not text.startswith("/"):
+              if not texto.startswith("/"):
                   continue
 
-              command = text.split()[0].split("@")[0].lower()
+              comandos += 1
 
-              if command == "/start":
-                  send("🚀 BTC Monitor SV está activo.\n\nUsa /precio, /alertas, /analisis o /ayuda.")
+              if chat != chat_id:
+                  ignorados += 1
+                  print("Comando ignorado: chat distinto")
+                  continue
 
-              elif command == "/precio":
-                  req = urllib.request.Request(
-                      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true",
-                      headers={"User-Agent": "BTC-Monitor-SV/1.0"}
-                  )
-                  with urllib.request.urlopen(req, timeout=20) as r:
-                      btc = json.load(r)["bitcoin"]
-                  send(
-                      f"₿ BITCOIN AHORA\n"
-                      f"Precio: ${btc['usd']:,.2f}\n"
-                      f"Cambio 24h: {btc.get('usd_24h_change', 0):+.2f}%"
-                  )
+              comando = texto.strip().split()[0]
+              comando = comando.split("@")[0].lower()
 
-              elif command == "/alertas":
-                  send("🔔 NIVELES DE ALERTA BTC\n$44,000\n$42,000\n$40,000\n$49,000\n\nEstos son niveles de seguimiento, no señales garantizadas.")
+              try:
+                  if comando == "/start":
+                      reconocidos += 1
+                      enviar(
+                          "🚀 BTC Monitor SV está activo.\n\n"
+                          "Comandos disponibles:\n"
+                          "/precio - Precio actual de Bitcoin\n"
+                          "/alertas - Niveles de seguimiento\n"
+                          "/analisis - Estado del mercado\n"
+                          "/ayuda - Ayuda"
+                      )
 
-              elif command == "/analisis":
-                  send("📊 BTC Monitor SV\nConsulta /precio para ver la cotización actual. El análisis automático está en preparación.")
+                  elif comando == "/precio":
+                      reconocidos += 1
+                      try:
+                          enviar(obtener_precio())
+                      except Exception:
+                          enviar(
+                              "⚠️ No pude consultar el precio ahora. "
+                              "Inténtalo nuevamente en unos minutos."
+                          )
 
-              elif command == "/ayuda":
-                  send("Comandos disponibles:\n/start - Iniciar\n/precio - Precio BTC\n/alertas - Niveles de seguimiento\n/analisis - Estado del mercado\n/ayuda - Ayuda")
+                  elif comando == "/alertas":
+                      reconocidos += 1
+                      enviar(
+                          "🔔 ALERTAS BTC\n\n"
+                          "El sistema de alertas está en preparación.\n"
+                          "Todavía no hay niveles automáticos activos."
+                      )
+
+                  elif comando == "/analisis":
+                      reconocidos += 1
+                      enviar(
+                          "📊 BTC MONITOR SV\n\n"
+                          "Monitor conectado.\n"
+                          "Consulta /precio para conocer la cotización "
+                          "actual de Bitcoin.\n\n"
+                          "El análisis automático está en preparación."
+                      )
+
+                  elif comando == "/ayuda":
+                      reconocidos += 1
+                      enviar(
+                          "📖 COMANDOS BTC MONITOR SV\n\n"
+                          "/start - Iniciar bot\n"
+                          "/precio - Precio de Bitcoin\n"
+                          "/alertas - Niveles de seguimiento\n"
+                          "/analisis - Estado del mercado\n"
+                          "/ayuda - Mostrar comandos"
+                      )
+
+                  else:
+                      continue
+
+                  respondidos += 1
+
+              except Exception as error:
+                  print("Error al responder un comando:", type(error).__name__)
+                  raise
+
+          print(f"Actualizaciones recibidas: {total}")
+          print(f"Mensajes con comandos: {comandos}")
+          print(f"Comandos reconocidos: {reconocidos}")
+          print(f"Respuestas enviadas: {respondidos}")
+          print(f"Comandos ignorados: {ignorados}")
 
           if updates:
+              offset = max(u["update_id"] for u in updates) + 1
+
+              datos = urllib.parse.urlencode({
+                  "offset": offset
+              }).encode()
+
               req = urllib.request.Request(
                   url + "/getUpdates",
-                  data=urllib.parse.urlencode({"offset": offset}).encode()
+                  data=datos
               )
-              with urllib.request.urlopen(req, timeout=20) as r:
-                  json.load(r)
 
-          print(f"Mensajes revisados: {len(updates)}")
+              with urllib.request.urlopen(req, timeout=20) as respuesta:
+                  json.load(respuesta)
+
+          print("Proceso de Telegram finalizado.")
           PY
