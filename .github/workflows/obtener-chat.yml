@@ -7,8 +7,14 @@ jobs:
   obtener-chat:
     runs-on: ubuntu-latest
     steps:
-      - name: Consultar mensajes
+      - name: Consultar mensajes de Telegram
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          curl -sS "https://api.telegram.org/bot${BOT_TOKEN}/getUpdates"
+          if [ -z "$BOT_TOKEN" ]; then
+            echo "ERROR: Falta TELEGRAM_BOT_TOKEN"
+            exit 1
+          fi
+
+          curl --fail --silent --show-error \
+            "https://api.telegram.org/bot${BOT_TOKEN}/getUpdates"
