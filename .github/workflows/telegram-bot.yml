@@ -1,9 +1,14 @@
+
 name: BTC Monitor SV - Telegram
 
 on:
   workflow_dispatch:
   schedule:
     - cron: "*/5 * * * *"
+
+concurrency:
+  group: btc-monitor-telegram
+  cancel-in-progress: false
 
 permissions:
   contents: read
