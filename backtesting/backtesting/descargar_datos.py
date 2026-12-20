@@ -2,215 +2,219 @@ import csv
 import json
 import time
 import calendar
-from datetime import datetime, timezone
 from pathlib import Path
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 
-# ==========================================
-# BTC INVEST SV - DESCARGADOR HISTORICO
-# ==========================================
-
 PRODUCTO = "BTC-USD"
-GRANULARIDAD = 300  # 5 minutos
-MESES_HISTORICOS = 24
+GRANULARIDAD = 300
+MESES = 24
+MAX_VELAS = 300
 
-BASE_URL = (
-    "https://api.exchange.coinbase.com"
-    f"/products/{PRODUCTO}/candles"
+BASE = Path(__file__).resolve().parent
+CARPETA = BASE / "data"
+
+CSV_FILE = CARPETA / "BTC_USD_5m_24m.csv"
+RESUMEN_FILE = CARPETA / "resumen_descarga.json"
+
+URL = (
+    f"https://api.exchange.coinbase.com/"
+    f"products/{PRODUCTO}/candles"
 )
 
-CARPETA = Path(__file__).resolve().parent / "data"
-ARCHIVO_CSV = CARPETA / "BTC_USD_5m_24m.csv"
-ARCHIVO_RESUMEN = CARPETA / "resumen_descarga.json"
 
-COLUMNAS = [
-    "time",
-    "open",
-    "high",
-    "low",
-    "close",
-    "volume"
-]
-
-
-def restar_dos_anios(fecha):
-    """Resta dos años conservando una fecha válida."""
-    nuevo_anio = fecha.year - 2
-    nuevo_dia = min(
-        fecha.day,
-        calendar.monthrange(nuevo_anio, fecha.month)[1]
-    )
-
-    return fecha.replace(
-        year=nuevo_anio,
-        day=nuevo_dia
-    )
-
-
-def convertir_fecha(timestamp):
+def fecha_iso(timestamp):
     return datetime.fromtimestamp(
         timestamp,
         timezone.utc
     ).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def consultar_bloque(inicio, fin):
-    """Consulta un bloque de hasta 300 velas."""
+def restar_meses(fecha, meses):
+    total = fecha.year * 12 + fecha.month - 1 - meses
+    anio, mes = divmod(total, 12)
+    mes += 1
 
+    dia = min(
+        fecha.day,
+        calendar.monthrange(anio, mes)[1]
+    )
+
+    return fecha.replace(
+        year=anio,
+        month=mes,
+        day=dia
+    )
+
+
+def consultar(inicio, fin):
     parametros = urlencode({
         "granularity": GRANULARIDAD,
-        "start": convertir_fecha(inicio),
-        "end": convertir_fecha(fin)
+        "start": fecha_iso(inicio),
+        "end": fecha_iso(fin)
     })
 
-    url = f"{BASE_URL}?{parametros}"
+    solicitud = Request(
+        f"{URL}?{parametros}",
+        headers={
+            "User-Agent": "BTC-INVEST-SV/1.0",
+            "Accept": "application/json"
+        }
+    )
 
     for intento in range(6):
-        solicitud = Request(
-            url,
-            headers={
-                "User-Agent": "BTC-INVEST-SV/1.0",
-                "Accept": "application/json"
-            }
-        )
-
         try:
             with urlopen(solicitud, timeout=30) as respuesta:
                 datos = json.loads(
                     respuesta.read().decode("utf-8")
                 )
 
-                if not isinstance(datos, list):
-                    raise ValueError(
-                        f"Respuesta inesperada: {datos}"
-                    )
+            if not isinstance(datos, list):
+                raise ValueError(
+                    "Respuesta inesperada de Coinbase"
+                )
 
-                return datos
+            if len(datos) > MAX_VELAS:
+                raise ValueError(
+                    "Coinbase devolvió más de 300 velas"
+                )
+
+            return datos
 
         except HTTPError as error:
-            if error.code == 429 or error.code >= 500:
-                espera = min(2 ** intento, 60)
-                print(
-                    f"HTTP {error.code}. "
-                    f"Reintentando en {espera}s..."
-                )
-                time.sleep(espera)
-                continue
+            if error.code not in (429, 500, 502, 503, 504):
+                raise
 
-            raise
+            espera = min(2 ** intento, 60)
+            print(f"HTTP {error.code}; espera {espera}s")
+            time.sleep(espera)
 
         except (URLError, TimeoutError):
             espera = min(2 ** intento, 60)
-            print(f"Error de conexión. Reintento {intento + 1}")
+            print(f"Error de conexión; espera {espera}s")
             time.sleep(espera)
 
     raise RuntimeError(
-        f"No se pudo descargar el bloque {inicio}-{fin}"
+        f"No se pudo recuperar {fecha_iso(inicio)}"
     )
 
 
-def descargar_historico():
+def descargar():
     CARPETA.mkdir(parents=True, exist_ok=True)
 
     ahora = datetime.now(timezone.utc)
 
-    # Última vela de cinco minutos ya cerrada.
-    fin_fecha = int(ahora.timestamp()) // GRANULARIDAD
-    fin_fecha = (fin_fecha - 1) * GRANULARIDAD
+    fin = int(ahora.timestamp()) // GRANULARIDAD
+    fin = (fin - 1) * GRANULARIDAD
 
     fecha_final = datetime.fromtimestamp(
-        fin_fecha,
+        fin,
         timezone.utc
     )
 
-    fecha_inicial = restar_dos_anios(fecha_final)
+    fecha_inicio = restar_meses(fecha_final, MESES)
 
     inicio_total = (
-        int(fecha_inicial.timestamp()) // GRANULARIDAD
+        int(fecha_inicio.timestamp()) // GRANULARIDAD
     ) * GRANULARIDAD
 
-    # Cada bloque puede contener como máximo 300 marcas
-    # de tiempo, contando ambos extremos.
-    tamano_bloque = 299 * GRANULARIDAD
+    paso = (MAX_VELAS - 1) * GRANULARIDAD
 
     velas = {}
-    bloque = 0
+    bloques = 0
+    errores = []
+
     inicio = inicio_total
 
-    print("===================================")
-    print("BTC INVEST SV - DESCARGA HISTORICA")
-    print("===================================")
-    print("Producto:", PRODUCTO)
-    print("Intervalo: 5 minutos")
-    print("Inicio:", convertir_fecha(inicio_total))
-    print("Final:", convertir_fecha(fin_fecha))
-
-    while inicio <= fin_fecha:
-        fin = min(
-            inicio + tamano_bloque,
-            fin_fecha
-        )
-
-        bloque += 1
-
-        datos = consultar_bloque(inicio, fin)
-
-        for vela in datos:
-            if len(vela) != 6:
-                continue
-
-            timestamp = int(vela[0])
-
-            # Coinbase devuelve:
-            # [time, low, high, open, close, volume]
-            velas[timestamp] = {
-                "time": convertir_fecha(timestamp),
-                "open": float(vela[3]),
-                "high": float(vela[2]),
-                "low": float(vela[1]),
-                "close": float(vela[4]),
-                "volume": float(vela[5])
-            }
+    while inicio <= fin:
+        final_bloque = min(inicio + paso, fin)
+        bloques += 1
 
         print(
-            f"Bloque {bloque}: "
-            f"{len(datos)} velas recibidas. "
-            f"Total único: {len(velas)}"
+            f"Descargando bloque {bloques}: "
+            f"{fecha_iso(inicio)}"
         )
 
-        inicio = fin + GRANULARIDAD
+        try:
+            datos = consultar(inicio, final_bloque)
 
-        # Evitar consultas demasiado rápidas.
-        time.sleep(0.25)
+            for fila in datos:
+                if len(fila) != 6:
+                    continue
 
-    # Orden cronológico.
-    velas_ordenadas = [
+                timestamp = int(fila[0])
+
+                if not (inicio <= timestamp <= final_bloque):
+                    continue
+
+                vela = {
+                    "time": fecha_iso(timestamp),
+                    "open": float(fila[3]),
+                    "high": float(fila[2]),
+                    "low": float(fila[1]),
+                    "close": float(fila[4]),
+                    "volume": float(fila[5])
+                }
+
+                if (
+                    vela["low"] > vela["high"]
+                    or vela["low"] > vela["open"]
+                    or vela["low"] > vela["close"]
+                    or vela["high"] < vela["open"]
+                    or vela["high"] < vela["close"]
+                    or vela["volume"] < 0
+                ):
+                    raise ValueError(
+                        f"Vela inválida: {timestamp}"
+                    )
+
+                velas[timestamp] = vela
+
+        except Exception as error:
+            errores.append({
+                "inicio": fecha_iso(inicio),
+                "final": fecha_iso(final_bloque),
+                "error": str(error)
+            })
+
+        inicio = final_bloque + GRANULARIDAD
+        time.sleep(0.35)
+
+    ordenadas = [
         velas[t]
         for t in sorted(velas)
     ]
 
-    # Detectar intervalos faltantes.
     esperadas = (
-        (fin_fecha - inicio_total) // GRANULARIDAD
+        (fin - inicio_total) // GRANULARIDAD
     ) + 1
 
-    marcas = set(velas.keys())
+    recibidas = len(ordenadas)
+    faltantes = max(0, esperadas - recibidas)
 
-    faltantes = [
-        timestamp
-        for timestamp in range(
-            inicio_total,
-            fin_fecha + 1,
-            GRANULARIDAD
-        )
-        if timestamp not in marcas
-    ]
+    timestamps = sorted(velas)
 
-    # Guardar CSV.
-    with ARCHIVO_CSV.open(
+    huecos = []
+
+    for anterior, siguiente in zip(
+        timestamps,
+        timestamps[1:]
+    ):
+        diferencia = siguiente - anterior
+
+        if diferencia > GRANULARIDAD:
+            huecos.append({
+                "desde": fecha_iso(anterior),
+                "hasta": fecha_iso(siguiente),
+                "intervalos_sin_vela": (
+                    diferencia // GRANULARIDAD
+                ) - 1
+            })
+
+    with CSV_FILE.open(
         "w",
         newline="",
         encoding="utf-8"
@@ -218,31 +222,39 @@ def descargar_historico():
 
         escritor = csv.DictWriter(
             archivo,
-            fieldnames=COLUMNAS
+            fieldnames=[
+                "time",
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume"
+            ]
         )
 
         escritor.writeheader()
-        escritor.writerows(velas_ordenadas)
+        escritor.writerows(ordenadas)
 
     resumen = {
         "producto": PRODUCTO,
-        "granularidad_segundos": GRANULARIDAD,
-        "periodo_meses": MESES_HISTORICOS,
-        "fecha_inicio_utc": convertir_fecha(inicio_total),
-        "fecha_final_utc": convertir_fecha(fin_fecha),
-        "velas_esperadas": esperadas,
-        "velas_recibidas": len(velas_ordenadas),
-        "intervalos_faltantes": len(faltantes),
-        "bloques_consultados": bloque,
-        "archivo": str(ARCHIVO_CSV.name),
+        "intervalo_segundos": GRANULARIDAD,
+        "meses_solicitados": MESES,
+        "inicio_utc": fecha_iso(inicio_total),
+        "final_utc": fecha_iso(fin),
+        "bloques_consultados": bloques,
+        "velas_recibidas": recibidas,
+        "velas_teoricas": esperadas,
+        "intervalos_sin_vela": faltantes,
+        "huecos_detectados": huecos,
+        "errores_bloques": errores,
         "estado": (
-            "COMPLETO"
-            if len(faltantes) == 0
-            else "INCOMPLETO"
+            "ERROR"
+            if errores or recibidas == 0
+            else "REVISAR_INTERVALOS"
         )
     }
 
-    with ARCHIVO_RESUMEN.open(
+    with RESUMEN_FILE.open(
         "w",
         encoding="utf-8"
     ) as archivo:
@@ -254,26 +266,19 @@ def descargar_historico():
             ensure_ascii=False
         )
 
-    print("\n===================================")
-    print("RESULTADO DE LA DESCARGA")
-    print("===================================")
+    print("\nRESUMEN DE DESCARGA")
     print(json.dumps(
         resumen,
         indent=4,
         ensure_ascii=False
     ))
 
-    if faltantes:
-        print(
-            "\nADVERTENCIA: existen intervalos faltantes."
+    if errores:
+        raise RuntimeError(
+            "Descarga incompleta. "
+            "Revisar resumen_descarga.json"
         )
-        print(
-            "No ejecutar el backtesting hasta "
-            "revisar los datos."
-        )
-    else:
-        print("\nDESCARGA COMPLETA Y VERIFICADA.")
 
 
 if __name__ == "__main__":
-    descargar_historico()
+    descargar()
