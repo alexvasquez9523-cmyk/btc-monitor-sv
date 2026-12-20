@@ -1,0 +1,34 @@
+name: BTC INVEST SV - Backtesting
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backtesting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ejecutar backtesting
+        working-directory: backtesting
+        run: python ejecutar_backtest.py
+
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BTC-INVEST-SV-Resultados
+          path: backtesting/data/
+          if-no-files-found: warn
+          retention-days: 30
