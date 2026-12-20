@@ -1,0 +1,38 @@
+name: Diagnostico Telegram
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar webhook
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$BOT_TOKEN" ]; then
+            echo "ERROR: falta TELEGRAM_BOT_TOKEN"
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import os, json, urllib.request
+
+          token = os.environ["BOT_TOKEN"]
+          url = f"https://api.telegram.org/bot{token}/getWebhookInfo"
+
+          req = urllib.request.Request(url)
+          with urllib.request.urlopen(req, timeout=20) as r:
+              data = json.load(r)
+
+          if not data.get("ok"):
+              raise SystemExit("Error consultando Telegram")
+
+          info = data["result"]
+
+          print("Webhook activo:", "SI" if info.get("url") else "NO")
+          print("Actualizaciones pendientes:", info.get("pending_update_count", 0))
+          print("Tiene error reciente:", "SI" if info.get("last_error_message") else "NO")
+          PY
