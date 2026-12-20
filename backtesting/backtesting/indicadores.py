@@ -1,33 +1,32 @@
 import csv
+import math
 from pathlib import Path
 
 
-CARPETA = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent
+CARPETA = BASE / "data"
 
-ARCHIVO_ENTRADA = CARPETA / "data" / "BTC_USD_5m_24m.csv"
-ARCHIVO_SALIDA = CARPETA / "data" / "BTC_USD_5m_indicadores.csv"
+ARCHIVO_ENTRADA = CARPETA / "BTC_USD_5m_24m.csv"
+ARCHIVO_SALIDA = CARPETA / "BTC_USD_5m_indicadores.csv"
 
 
-def calcular_ema(valores, periodo):
-    """Calcula la media móvil exponencial."""
+def ema(valores, periodo):
     resultado = []
     alpha = 2 / (periodo + 1)
-
-    ema = None
+    actual = None
 
     for valor in valores:
-        if ema is None:
-            ema = valor
+        if actual is None:
+            actual = valor
         else:
-            ema = (valor * alpha) + (ema * (1 - alpha))
+            actual = alpha * valor + (1 - alpha) * actual
 
-        resultado.append(ema)
+        resultado.append(actual)
 
     return resultado
 
 
 def calcular_rsi(valores, periodo=14):
-    """Calcula RSI utilizando suavizado de Wilder."""
     resultado = [None] * len(valores)
 
     if len(valores) <= periodo:
@@ -63,14 +62,12 @@ def calcular_rsi(valores, periodo=14):
         perdida = max(-cambio, 0)
 
         promedio_ganancia = (
-            (promedio_ganancia * (periodo - 1) + ganancia)
-            / periodo
-        )
+            promedio_ganancia * (periodo - 1) + ganancia
+        ) / periodo
 
         promedio_perdida = (
-            (promedio_perdida * (periodo - 1) + perdida)
-            / periodo
-        )
+            promedio_perdida * (periodo - 1) + perdida
+        ) / periodo
 
         resultado[i] = obtener_rsi(
             promedio_ganancia,
@@ -80,21 +77,10 @@ def calcular_rsi(valores, periodo=14):
     return resultado
 
 
-def calcular_media_previa(valores, periodo):
-    """Promedio de los periodos anteriores, sin incluir la vela actual."""
-    resultado = [None] * len(valores)
-
-    for i in range(periodo, len(valores)):
-        anteriores = valores[i - periodo:i]
-        resultado[i] = sum(anteriores) / periodo
-
-    return resultado
-
-
-def cargar_velas():
+def calcular_indicadores():
     if not ARCHIVO_ENTRADA.exists():
         raise FileNotFoundError(
-            f"No existe el archivo: {ARCHIVO_ENTRADA}"
+            f"No existe {ARCHIVO_ENTRADA}"
         )
 
     with ARCHIVO_ENTRADA.open(
@@ -103,106 +89,134 @@ def cargar_velas():
         encoding="utf-8"
     ) as archivo:
         lector = csv.DictReader(archivo)
-        velas = list(lector)
+        filas = list(lector)
 
-    if len(velas) < 200:
+    if len(filas) < 100:
         raise ValueError(
-            "No hay suficientes velas para calcular "
-            "los indicadores con calentamiento adecuado."
+            "No hay suficientes velas para calcular indicadores."
         )
 
-    velas.sort(key=lambda vela: vela["time"])
+    filas.sort(key=lambda fila: fila["time"])
 
-    return velas
+    cierres = [float(f["close"]) for f in filas]
+    volumenes = [float(f["volume"]) for f in filas]
 
-
-def procesar_indicadores():
-    velas = cargar_velas()
-
-    cierres = [float(v["close"]) for v in velas]
-    volumenes = [float(v["volume"]) for v in velas]
-
-    ema12 = calcular_ema(cierres, 12)
-    ema20 = calcular_ema(cierres, 20)
-    ema26 = calcular_ema(cierres, 26)
-    ema50 = calcular_ema(cierres, 50)
+    ema12 = ema(cierres, 12)
+    ema20 = ema(cierres, 20)
+    ema26 = ema(cierres, 26)
+    ema50 = ema(cierres, 50)
 
     macd = [
         rapida - lenta
         for rapida, lenta in zip(ema12, ema26)
     ]
 
-    macd_senal = calcular_ema(macd, 9)
-    rsi = calcular_rsi(cierres, 14)
-
-    volumen_medio = calcular_media_previa(
-        volumenes,
-        20
-    )
+    senal_macd = ema(macd, 9)
+    rsi14 = calcular_rsi(cierres, 14)
 
     resultados = []
 
-    for i, vela in enumerate(velas):
-        puntos = 0
+    for i, fila in enumerate(filas):
+        # Volumen promedio de las 20 velas anteriores.
+        # La vela actual no se incluye.
+        if i >= 20:
+            volumen_promedio = sum(
+                volumenes[i - 20:i]
+            ) / 20
+        else:
+            volumen_promedio = None
 
-        valor_rsi = rsi[i]
-        valor_volumen = volumen_medio[i]
-
-        if valor_rsi is not None and 45 <= valor_rsi <= 65:
-            puntos += 20
-
-        if macd[i] > macd_senal[i]:
-            puntos += 25
-
-        if ema20[i] > ema50[i]:
-            puntos += 25
-
-        if (
-            valor_volumen is not None
-            and volumenes[i] > valor_volumen
-        ):
-            puntos += 15
-
-        if (
-            i > 0
-            and cierres[i] > cierres[i - 1]
-            and cierres[i] > ema20[i]
-        ):
-            puntos += 15
-
-        bajista = (
-            ema20[i] < ema50[i]
-            and macd[i] < macd_senal[i]
+        volumen_confirma = (
+            volumen_promedio is not None
+            and volumenes[i] > volumen_promedio
         )
 
-        if bajista:
+        precio_sobre_ema20 = cierres[i] > ema20[i]
+        tendencia_alcista = ema20[i] > ema50[i]
+        macd_alcista = macd[i] > senal_macd[i]
+
+        rsi_valor = rsi14[i]
+
+        puntuacion = 0
+
+        if rsi_valor is not None and 45 <= rsi_valor <= 65:
+            puntuacion += 20
+
+        if macd_alcista:
+            puntuacion += 25
+
+        if tendencia_alcista:
+            puntuacion += 25
+
+        if volumen_confirma:
+            puntuacion += 15
+
+        if precio_sobre_ema20:
+            puntuacion += 15
+
+        if (
+            tendencia_alcista
+            and macd_alcista
+            and rsi_valor is not None
+            and rsi_valor < 45
+        ):
+            puntuacion = min(puntuacion, 74)
+
+        if (
+            not tendencia_alcista
+            and not macd_alcista
+        ):
             senal = "BAJISTA"
-        elif puntos >= 75:
+        elif puntuacion >= 75:
             senal = "COMPRA"
-        elif puntos >= 60:
-            senal = "ESPERAR"
+        elif puntuacion >= 60:
+            senal = "ESPERA"
         else:
             senal = "NEUTRAL"
 
-        resultados.append({
-            **vela,
+        resultado = dict(fila)
+
+        resultado.update({
+            "ema12": round(ema12[i], 6),
+            "ema20": round(ema20[i], 6),
+            "ema26": round(ema26[i], 6),
+            "ema50": round(ema50[i], 6),
+            "macd": round(macd[i], 6),
+            "senal_macd": round(senal_macd[i], 6),
             "rsi14": (
-                round(valor_rsi, 4)
-                if valor_rsi is not None else ""
+                round(rsi_valor, 4)
+                if rsi_valor is not None
+                else ""
             ),
-            "macd": round(macd[i], 8),
-            "macd_signal": round(macd_senal[i], 8),
-            "ema20": round(ema20[i], 8),
-            "ema50": round(ema50[i], 8),
-            "volume_sma20": (
-                round(valor_volumen, 8)
-                if valor_volumen is not None else ""
+            "volumen_promedio20": (
+                round(volumen_promedio, 8)
+                if volumen_promedio is not None
+                else ""
             ),
-            "score_compra": puntos,
+            "puntuacion": puntuacion,
             "senal": senal
         })
 
-    columnas = list(resultados[0].keys())
+        resultados.append(resultado)
+
+    campos = [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "ema12",
+        "ema20",
+        "ema26",
+        "ema50",
+        "macd",
+        "senal_macd",
+        "rsi14",
+        "volumen_promedio20",
+        "puntuacion",
+        "senal"
+    ]
 
     with ARCHIVO_SALIDA.open(
         "w",
@@ -211,22 +225,15 @@ def procesar_indicadores():
     ) as archivo:
         escritor = csv.DictWriter(
             archivo,
-            fieldnames=columnas
+            fieldnames=campos
         )
         escritor.writeheader()
         escritor.writerows(resultados)
 
-    conteo = {}
-
-    for fila in resultados:
-        senal = fila["senal"]
-        conteo[senal] = conteo.get(senal, 0) + 1
-
-    print("INDICADORES CALCULADOS")
-    print("Velas procesadas:", len(resultados))
-    print("Señales:", conteo)
-    print("Archivo:", ARCHIVO_SALIDA)
+    print("Indicadores calculados correctamente.")
+    print(f"Velas procesadas: {len(resultados)}")
+    print(f"Archivo generado: {ARCHIVO_SALIDA}")
 
 
 if __name__ == "__main__":
-    procesar_indicadores()
+    calcular_indicadores()
