@@ -1,0 +1,46 @@
+{
+  "proyecto": "BTC INVEST SV",
+  "version": "1.0",
+  "mercado": "BTC-USD",
+  "tipo_operacion": "SPOT",
+  "periodo_historico_meses": 24,
+  "intervalo_velas_minutos": 5,
+
+  "capital": {
+    "inicial_usd": 500,
+    "posicion_maxima_usd": 100,
+    "riesgo_maximo_operacion_usd": 5,
+    "perdida_maxima_diaria_usd": 10
+  },
+
+  "costos": {
+    "comision": 0.001,
+    "deslizamiento": 0.0005
+  },
+
+  "proteccion": {
+    "stop_loss_pct": 2,
+    "activar_trailing_pct": 2,
+    "trailing_distancia_pct": 1,
+    "apalancamiento": false
+  },
+
+  "compra": {
+    "puntuacion_minima": 75,
+    "puntuacion_espera": 60,
+    "rsi_minimo": 45,
+    "rsi_maximo": 65
+  },
+
+  "venta": {
+    "mantener_tendencia_alcista": true,
+    "salir_por_tendencia_bajista": true,
+    "vender_por_senal_neutral": false
+  },
+
+  "validacion": {
+    "incluir_comisiones": true,
+    "evitar_datos_futuros": true,
+    "comparar_con_comprar_y_mantener": true
+  }
+}
