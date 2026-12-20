@@ -1,49 +1,105 @@
 import json
+import sys
 from pathlib import Path
 
-from descargar_datos import descargar_historico
-from indicadores import procesar_indicadores
-from backtest import ejecutar_backtest
+import descargar_datos
+import indicadores
+import backtest
 
 
 BASE = Path(__file__).resolve().parent
-RESUMEN = BASE / "data" / "resumen_descarga.json"
+DATA = BASE / "data"
+
+RESUMEN_DESCARGA = DATA / "resumen_descarga.json"
+ARCHIVO_VELAS = DATA / "BTC_USD_5m_24m.csv"
+ARCHIVO_INDICADORES = DATA / "BTC_USD_5m_indicadores.csv"
 
 
-def ejecutar_proyecto():
-    print("\n================================")
-    print("BTC INVEST SV")
-    print("BACKTESTING HISTORICO 24 MESES")
-    print("================================")
-
-    print("\nETAPA 1: Descargando datos...")
-    descargar_historico()
-
-    if not RESUMEN.exists():
-        raise RuntimeError(
-            "No se generó el resumen de descarga."
+def leer_json(ruta):
+    if not ruta.exists():
+        raise FileNotFoundError(
+            f"No existe el archivo: {ruta}"
         )
 
-    with RESUMEN.open(encoding="utf-8") as archivo:
-        resumen = json.load(archivo)
+    with ruta.open("r", encoding="utf-8") as archivo:
+        return json.load(archivo)
 
-    if resumen.get("estado") != "COMPLETO":
+
+def validar_descarga():
+    print("\nVALIDANDO DESCARGA...")
+
+    resumen = leer_json(RESUMEN_DESCARGA)
+
+    estado = resumen.get("estado")
+    errores = resumen.get("errores_bloques", [])
+    velas = resumen.get("velas_recibidas", 0)
+    huecos = resumen.get("huecos_detectados", [])
+
+    if estado != "REVISAR_INTERVALOS":
         raise RuntimeError(
-            "DESCARGA INCOMPLETA. "
-            "Se cancela la simulación."
+            f"Estado de descarga no válido: {estado}"
         )
 
-    print("\nETAPA 2: Calculando indicadores...")
-    procesar_indicadores()
+    if errores:
+        raise RuntimeError(
+            "Hay bloques de descarga fallidos."
+        )
 
-    print("\nETAPA 3: Ejecutando backtesting...")
-    ejecutar_backtest()
+    if velas <= 0:
+        raise RuntimeError(
+            "No se recibieron velas."
+        )
 
-    print("\n================================")
-    print("PROCESO FINALIZADO")
-    print("Revisa backtest_results.json")
-    print("================================")
+    if not ARCHIVO_VELAS.exists():
+        raise FileNotFoundError(
+            "No existe el CSV de velas."
+        )
+
+    print(f"Velas recibidas: {velas}")
+    print(f"Huecos detectados: {len(huecos)}")
+
+    # No se inicia el backtesting si hay intervalos
+    # pendientes de revisión.
+    if huecos:
+        raise RuntimeError(
+            "Hay intervalos sin velas. "
+            "Se necesita revisar su causa antes del backtesting."
+        )
+
+    print("Descarga validada.")
+
+
+def ejecutar():
+    print("=" * 55)
+    print("       BTC INVEST SV - BACKTESTING")
+    print("=" * 55)
+
+    print("\n1. DESCARGANDO DATOS HISTÓRICOS...")
+    descargar_datos.descargar()
+
+    print("\n2. VALIDANDO DATOS...")
+    validar_descarga()
+
+    print("\n3. CALCULANDO INDICADORES...")
+    indicadores.calcular_indicadores()
+
+    if not ARCHIVO_INDICADORES.exists():
+        raise FileNotFoundError(
+            "No se generó el archivo de indicadores."
+        )
+
+    print("\n4. EJECUTANDO BACKTEST...")
+    backtest.ejecutar_backtest()
+
+    print("\n" + "=" * 55)
+    print("BACKTESTING FINALIZADO")
+    print("=" * 55)
 
 
 if __name__ == "__main__":
-    ejecutar_proyecto()
+    try:
+        ejecutar()
+    except Exception as error:
+        print("\nERROR EN EL PROCESO:")
+        print(error)
+        sys.exit(1)
