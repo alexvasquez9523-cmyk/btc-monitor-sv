@@ -24,7 +24,7 @@ jobs:
           java-version: 21
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         
       - name: Instalar Android SDK 37
         run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
