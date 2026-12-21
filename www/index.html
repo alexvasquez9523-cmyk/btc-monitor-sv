@@ -1,0 +1,1079 @@
+<!DOCTYPE html>  <html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>BTC Monitor SV</title>
+<script src="./vendor/lightweight-charts.standalone.production.js"></script>
+<style>
+
+*{box-sizing:border-box}
+:root{
+--bg:#070d18;
+--panel:#101b2d;
+--panel2:#142238;
+--border:#233752;
+--blue:#168cff;
+--cyan:#38c9ff;
+--text:#edf5ff;
+--muted:#8da3bd;
+--green:#20d997;
+--red:#ff5573;
+--gold:#f5b942;
+}
+html{scroll-behavior:smooth}
+body{
+margin:0;padding:22px;
+background:radial-gradient(ellipse at 50% -15%,#17365b 0%,#0b1525 42%,var(--bg) 78%);
+color:var(--text);
+font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+line-height:1.55;
+max-width:1500px;
+margin-inline:auto;
+}
+header{
+text-align:center;
+margin:12px 0 28px;
+padding:25px 16px;
+background:linear-gradient(135deg,rgba(20,45,76,.9),rgba(10,20,36,.8));
+border:1px solid var(--border);
+border-radius:20px;
+box-shadow:0 12px 35px rgba(0,0,0,.25);
+}
+header h1{
+margin:0;
+color:var(--cyan);
+font-size:clamp(25px,4vw,38px);
+font-weight:850;
+letter-spacing:2px;
+text-shadow:0 0 24px rgba(56,201,255,.2);
+}
+header .muted{margin:7px 0 0}
+.card{
+background:linear-gradient(145deg,rgba(19,34,55,.98),rgba(12,24,41,.98));
+border:1px solid var(--border);
+padding:22px;
+border-radius:18px;
+margin-bottom:18px;
+box-shadow:0 10px 30px rgba(0,0,0,.2);
+}
+.card h3{font-size:19px;margin:0 0 12px;color:#eaf5ff}
+.card h4{color:#d9eaff;margin-bottom:12px}
+.card>p:first-child{color:var(--muted);font-size:12px;font-weight:750;letter-spacing:1.2px}
+.price{
+font-size:clamp(34px,6vw,48px);
+font-weight:850;
+color:var(--cyan);
+letter-spacing:-1px;
+overflow-wrap:anywhere;
+text-shadow:0 0 25px rgba(22,140,255,.18);
+}
+.muted{color:var(--muted);font-size:13px}
+.green,.signal-buy{color:var(--green)}
+.red,.signal-sell{color:var(--red)}
+.orange{color:var(--gold)}
+input,button{
+width:100%;
+padding:14px 16px;
+border-radius:11px;
+margin-top:10px;
+font-size:15px;
+font-family:inherit;
+}
+input{
+background:#091525;
+color:var(--text);
+border:1px solid #2b4564;
+outline:none;
+}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(22,140,255,.14)}
+button{
+background:linear-gradient(135deg,#168cff,#0865c9);
+color:white;
+border:1px solid rgba(93,183,255,.3);
+font-weight:750;
+cursor:pointer;
+transition:transform .18s,filter .18s,box-shadow .18s;
+box-shadow:0 5px 16px rgba(22,140,255,.15);
+}
+button:hover{filter:brightness(1.13);box-shadow:0 7px 22px rgba(22,140,255,.25)}
+button:active{transform:scale(.985)}
+.periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.periods button{
+font-size:13px;
+padding:11px 5px;
+background:#172a43;
+color:#b9cee6;
+border:1px solid #2b4564;
+box-shadow:none;
+}
+.periods button.active{
+background:linear-gradient(135deg,#168cff,#075eb8);
+color:white;
+border-color:#49b5ff;
+}
+.chart-wrap{
+position:relative;
+height:390px;
+min-height:340px;
+width:100%;
+margin-top:18px;
+background:#080f1b;
+border:1px solid #263d5a;
+border-radius:14px;
+overflow:hidden;
+}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.metric{
+background:linear-gradient(145deg,#172a43,#102036);
+border:1px solid #263e5c;
+padding:15px;
+border-radius:13px;
+min-width:0;
+}
+.metric small{display:block;color:var(--muted);margin-bottom:7px;font-size:12px}
+.metric strong{font-size:20px;overflow-wrap:anywhere;color:#e9f4ff}
+.scenario{font-size:27px;font-weight:850;letter-spacing:.5px}
+.confidence{
+height:10px;
+background:#091525;
+border:1px solid #29415e;
+border-radius:20px;
+overflow:hidden;
+margin-top:12px;
+}
+.confidence div{
+height:100%;
+background:linear-gradient(90deg,#0876e8,#38c9ff);
+width:0%;
+transition:width .3s;
+border-radius:20px;
+}
+.multi-gauge{text-align:center;margin:12px auto;max-width:360px}
+.multi-gauge svg{width:100%;height:auto;overflow:visible}
+.gauge-needle{transform-origin:110px 110px;transition:transform .7s ease}
+.gauge-score{font-size:27px;font-weight:bold;fill:#f8fafc}
+.gauge-label{font-size:12px;fill:#a9bdd4}
+.period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.period-card{
+background:linear-gradient(145deg,#172a43,#102036);
+border:1px solid #263e5c;
+border-radius:13px;
+padding:14px;
+min-width:0;
+}
+.period-card small{display:block;color:var(--muted);margin-bottom:7px}
+.period-card strong{display:block;font-size:17px;overflow-wrap:anywhere;color:#eaf5ff}
+.period-card span{display:block;font-size:12px;margin-top:6px}
+.signal-neutral{color:var(--gold)}
+#multiSignal{margin:8px 0;font-size:26px}
+#emaSignal{display:block;margin:5px 0}
+#emaDetail{margin-bottom:0}
+#chartStatus,#analysisStatus,#multiStatus{line-height:1.6}
+@media(min-width:900px){
+body{padding:28px}
+.card{padding:25px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:600px){
+body{padding:12px}
+header{padding:20px 12px;margin:5px 0 16px}
+.card{padding:16px;border-radius:15px;margin-bottom:13px}
+.card h3{font-size:17px}
+.price{font-size:35px}
+.period-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chart-wrap{height:330px;min-height:300px}
+.metric{padding:12px}
+.metric strong{font-size:17px}
+.period-card{padding:12px}
+.period-card strong{font-size:15px}
+}
+
+
+.dashboard{width:100%;max-width:1450px;margin:0 auto}
+.top-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.65fr);gap:18px;align-items:stretch}
+.radar-card,.price-card{margin-bottom:18px}
+.price-card{display:flex;flex-direction:column;justify-content:center;min-height:230px}
+.price-card .price{font-size:clamp(36px,5vw,58px)}
+.analysis-card,.chart-card{width:100%}
+.chart-card .chart-wrap{height:460px}
+.bottom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.bottom-grid .card{margin-bottom:18px}
+.footer-card{text-align:center;margin-top:2px}
+@media(max-width:800px){
+.top-grid{grid-template-columns:minmax(0,1fr)}
+.price-card{min-height:0}
+.bottom-grid{grid-template-columns:minmax(0,1fr);gap:0}
+.chart-card .chart-wrap{height:350px}
+}
+
+</style>
+</head>
+<body>  <header>
+<h1>₿ BTC MONITOR SV</h1>
+<p class="muted">Tu monitor de Bitcoin en El Salvador 🇸🇻</p>
+</header>
+<main class="dashboard">
+<div class="top-grid">
+<div class="card radar-card">
+<h3>🧭 Radar multitemporal BTC</h3>
+<p class="muted">Consenso técnico de nueve temporalidades · Binance</p>
+<div class="multi-gauge">
+<svg viewBox="0 0 220 135" role="img" aria-label="Manómetro de señal Bitcoin">
+<path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="#334155" stroke-width="15" stroke-linecap="round"/>
+<path d="M20 110 A90 90 0 0 1 65 32" fill="none" stroke="#ef4444" stroke-width="15"/>
+<path d="M65 32 A90 90 0 0 1 155 32" fill="none" stroke="#f7931a" stroke-width="15"/>
+<path d="M155 32 A90 90 0 0 1 200 110" fill="none" stroke="#22c55e" stroke-width="15"/>
+<line id="gaugeNeedle" class="gauge-needle" x1="110" y1="110" x2="110" y2="30" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+<circle cx="110" cy="110" r="7" fill="#f7931a"/>
+<text x="110" y="87" text-anchor="middle" class="gauge-score" id="multiScore">--</text>
+<text x="20" y="130" class="gauge-label">-100</text>
+<text x="110" y="130" text-anchor="middle" class="gauge-label">0</text>
+<text x="200" y="130" text-anchor="end" class="gauge-label">+100</text>
+</svg>
+<div id="multiSignal" class="scenario">Esperando datos...</div>
+</div>
+<div class="metrics">
+<div class="metric"><small>Temporalidades activas</small><strong id="multiCount">--/9</strong></div>
+<div class="metric"><small>Actualización del motor</small><strong id="multiUpdated">--</strong></div>
+</div>
+<p class="muted" id="multiSummary">
+COMPRAR: -- · VENDER: -- · NEUTRO: -- · ATRASADAS: --
+</p>
+<h4>Señales por temporalidad</h4>
+<div id="periodGrid" class="period-grid">
+<p class="muted">Cargando señales...</p>
+</div>
+<p class="muted" id="multiStatus">Esperando análisis multitemporal...</p>
+<p class="muted">Las puntuaciones son indicadores técnicos experimentales, no probabilidades ni garantías de rentabilidad.</p>
+<button onclick="obtenerAnalisisMultitemporal()">Actualizar radar</button>
+</div>
+<div class="card price-card">
+<p>PRECIO ACTUAL DE BITCOIN</p>
+<div class="price" id="price">Cargando...</div>
+<p id="change">Consultando mercado...</p>
+<p class="muted" id="updated"></p>
+<button onclick="obtenerPrecio()">Actualizar precio</button>
+</div>
+</div>
+<div class="card analysis-card">
+<h3>🤖 Análisis inteligente BTC</h3>
+<p class="muted">Datos generados por el motor de análisis de BTC Monitor SV.</p>
+<p class="muted">ESCENARIO PRÓXIMAS 24 HORAS</p>
+<div id="scenario" class="scenario">Cargando...</div>
+<p id="trend" class="muted">Esperando análisis...</p>  <div class="metric">
+<small>Confianza experimental del modelo</small>
+<strong id="confidence">--/100</strong>
+<div class="confidence"><div id="confidenceBar"></div></div>
+</div>  <div class="metrics" style="margin-top:10px">
+<div class="metric"><small>RSI 14</small><strong id="rsi">--</strong></div>
+<div class="metric"><small>MACD</small><strong id="macd">--</strong></div>
+<div class="metric"><small>Señal MACD</small><strong id="macdSignal">--</strong></div>
+<div class="metric"><small>Cambio 24 horas</small><strong id="analysisChange">--</strong></div>
+<div class="metric"><small>Soporte 24 h</small><strong id="support">--</strong></div>
+<div class="metric"><small>Resistencia 24 h</small><strong id="resistance">--</strong></div>
+<div class="metric"><small>Volumen actual</small><strong id="volume">--</strong></div>
+<div class="metric"><small>Promedio volumen</small><strong id="averageVolume">--</strong></div>
+</div>  <p class="muted" id="analysisUpdated">Cargando fecha del análisis...</p>
+<p class="muted" id="analysisStatus">Conectando con analysis.json...</p>
+<p class="muted">La confianza es una puntuación experimental, no una probabilidad ni una garantía de resultados.</p>
+<button onclick="obtenerAnalisis()">Actualizar análisis</button>
+</div>
+<div class="card chart-card">
+<h3>📈 Gráfica histórica de BTC</h3>
+<div class="periods">
+<button class="active" onclick="cambiarPeriodo(1,this)">24 H</button>
+<button onclick="cambiarPeriodo(7,this)">7 D</button>
+<button onclick="cambiarPeriodo(30,this)">30 D</button>
+<button onclick="cambiarPeriodo(365,this)">1 AÑO</button>
+</div>
+<div class="chart-wrap">
+<div id="btcChart" style="width:100%;height:100%;"></div>
+</div>
+<p class="muted" id="chartStatus">Preparando gráfica...</p>
+<div class="metric" style="margin-top:12px;padding:14px;">
+<small>SEÑAL DE CRUCE EMA 20 / EMA 50</small>
+<strong id="emaSignal" style="font-size:22px;color:#94a3b8;">CALCULANDO...</strong>
+<p id="emaDetail" class="muted">Esperando datos suficientes para analizar el cruce.</p>
+</div>
+</div>
+<div class="bottom-grid">
+<div class="card alert-card">
+<h3>🔔 Mi alerta de precio</h3>
+<input id="alertPrice" type="number" placeholder="Precio objetivo de SUBIDA en USD">
+<button onclick="crearAlerta()">Guardar alerta alcista</button>
+<button onclick="cancelarAlerta()">Cancelar alerta alcista</button>
+<p id="alertStatus" class="muted">Sin alerta alcista configurada</p>
+<hr>
+<input id="alertPriceDown" type="number" placeholder="Precio objetivo de BAJADA en USD">
+<button onclick="crearAlertaBajista()">Guardar alerta bajista</button>
+<button onclick="cancelarAlertaBajista()">Cancelar alerta bajista</button>
+<p id="alertDownStatus" class="muted">Sin alerta bajista configurada</p>
+
+</div>
+<div class="card investment-card">
+<h3>💰 Mi inversión</h3>
+<input id="investment" type="number" placeholder="Dinero invertido en USD">
+<input id="btcAmount" type="number" step="any" placeholder="Cantidad de BTC que posees">
+<button onclick="calcularInversion()">Calcular inversión</button>
+<h3 id="investmentResult">Valor: --</h3>
+<p id="profit" class="muted"></p>
+</div>
+</div>
+<div class="card footer-card">
+<h3>🇸🇻 BTC Monitor SV</h3>
+<p>Moneda: Bitcoin (BTC)</p>
+<p>Divisa: USD</p>
+<p class="muted">Datos de mercado: Binance en vivo · CoinGecko como respaldo.</p>
+</div>
+</main>
+<script>
+let precioBTC=0;
+let conexionBTC=null;
+let precioEnVivo=false;
+let alerta=0;
+let alertaNotificada=false;
+let alertaBajista=0;
+let alertaBajistaNotificada=false;
+let contextoAudioAlerta=null;
+try{
+alerta=Number(localStorage.getItem("btcAlertaPrecio"))||0;
+alertaNotificada=localStorage.getItem("btcAlertaNotificada")==="1";
+alertaBajista=Number(localStorage.getItem("btcAlertaBajista"))||0;
+alertaBajistaNotificada=localStorage.getItem("btcAlertaBajistaNotificada")==="1";
+if(alertaBajista>0){
+document.getElementById("alertPriceDown").value=alertaBajista;
+document.getElementById("alertDownStatus").textContent=alertaBajistaNotificada?"🎯 Objetivo bajista alcanzado: "+formatoUSD(alertaBajista):"Alerta bajista recuperada: "+formatoUSD(alertaBajista);
+}
+if(alerta>0){
+document.getElementById("alertPrice").value=alerta;
+document.getElementById("alertStatus").textContent=
+alertaNotificada?"🎯 Objetivo alcanzado: "+formatoUSD(alerta):
+"Alerta recuperada: "+formatoUSD(alerta);
+}
+}catch(e){console.warn("No se pudo recuperar la alerta:",e);}
+
+let btcChart=null;
+let btcCandles=null;
+let btcVolume=null;
+let btcEMA20=null;
+let btcEMA50=null;
+let velasHistoricas=[];
+
+
+function calcularEMA(datos,periodo){
+if(!Array.isArray(datos)||datos.length<periodo)return [];
+
+const alpha=2/(periodo+1);
+let suma=0;
+
+for(let i=0;i<periodo;i++){
+suma+=datos[i].close;
+}
+
+let ema=suma/periodo;
+const resultado=[{
+time:datos[periodo-1].time,
+value:ema
+}];
+
+for(let i=periodo;i<datos.length;i++){
+ema=datos[i].close*alpha+ema*(1-alpha);
+resultado.push({
+time:datos[i].time,
+value:ema
+});
+}
+
+return resultado;
+}
+
+
+function evaluarCruceEMA(){
+const senal=document.getElementById("emaSignal");
+const detalle=document.getElementById("emaDetail");
+
+if(!senal||!detalle||velasHistoricas.length<51)return;
+
+const e20=calcularEMA(velasHistoricas,20);
+const e50=calcularEMA(velasHistoricas,50);
+
+if(e20.length<2||e50.length<2)return;
+
+const anterior20=e20[e20.length-2].value;
+const actual20=e20[e20.length-1].value;
+const anterior50=e50[e50.length-2].value;
+const actual50=e50[e50.length-1].value;
+
+if(anterior20<=anterior50&&actual20>actual50){
+senal.textContent="COMPRA POTENCIAL";
+senal.style.color="#22c55e";
+detalle.textContent="EMA 20 cruzó por encima de EMA 50. Confirmar con RSI, MACD y volumen.";
+}else if(anterior20>=anterior50&&actual20<actual50){
+senal.textContent="VENTA POTENCIAL";
+senal.style.color="#ef4444";
+detalle.textContent="EMA 20 cruzó por debajo de EMA 50. Confirmar con RSI, MACD y volumen.";
+}else if(actual20>actual50){
+senal.textContent="TENDENCIA ALCISTA";
+senal.style.color="#22c55e";
+detalle.textContent="EMA 20 está por encima de EMA 50. No hay cruce nuevo confirmado.";
+}else if(actual20<actual50){
+senal.textContent="TENDENCIA BAJISTA";
+senal.style.color="#ef4444";
+detalle.textContent="EMA 20 está por debajo de EMA 50. No hay cruce nuevo confirmado.";
+}else{
+senal.textContent="NEUTRAL";
+senal.style.color="#94a3b8";
+detalle.textContent="Las medias móviles están prácticamente iguales.";
+}
+}
+
+function actualizarEMAs(){
+if(!velasHistoricas.length||!btcEMA20||!btcEMA50)return;
+btcEMA20.setData(calcularEMA(velasHistoricas,20));
+btcEMA50.setData(calcularEMA(velasHistoricas,50));
+evaluarCruceEMA();
+}
+
+let conexionVelas=null;
+let periodoVelas="5m";
+
+function formatoUSD(valor){
+return "$"+Number(valor).toLocaleString("en-US",{maximumFractionDigits:2});
+}
+
+function formatoVolumen(valor){
+return "$"+Number(valor).toLocaleString("en-US",{notation:"compact",maximumFractionDigits:2});
+}
+
+async function obtenerAnalisis(){
+const estado=document.getElementById("analysisStatus");
+estado.textContent="Actualizando análisis...";
+
+try{
+const r=await fetch("https://alexvasquez9523-cmyk.github.io/btc-monitor-sv/analysis.json?actualizacion="+Date.now(),{cache:"no-store"});
+if(!r.ok)throw Error("Error HTTP "+r.status);
+
+const d=await r.json();
+
+document.getElementById("scenario").textContent=d.escenario_24h||"--";
+document.getElementById("scenario").className="scenario "+(d.escenario_24h==="ALCISTA"?"green":d.escenario_24h==="BAJISTA"?"red":"orange");
+
+document.getElementById("trend").textContent="Tendencia: "+(d.tendencia||"--");
+document.getElementById("confidence").textContent=d.confianza_modelo+"/100";
+document.getElementById("confidenceBar").style.width=Math.max(0,Math.min(100,Number(d.confianza_modelo)||0))+"%";
+document.getElementById("rsi").textContent=d.rsi_14??"--";
+document.getElementById("macd").textContent=Number(d.macd).toFixed(2);
+document.getElementById("macdSignal").textContent=Number(d.macd_senal).toFixed(2);
+
+const cambio=document.getElementById("analysisChange");
+cambio.textContent=(d.cambio_24h_pct>=0?"+":"")+d.cambio_24h_pct+"%";
+cambio.className=d.cambio_24h_pct>=0?"green":"red";
+
+document.getElementById("support").textContent=formatoUSD(d.soporte_24h);
+document.getElementById("resistance").textContent=formatoUSD(d.resistencia_24h);
+document.getElementById("volume").textContent=formatoVolumen(d.volumen_actual);
+document.getElementById("averageVolume").textContent=formatoVolumen(d.volumen_medio_24h);
+
+document.getElementById("analysisUpdated").textContent="Último análisis: "+new Date(d.actualizado_utc).toLocaleString("es-SV");
+estado.textContent="Análisis cargado correctamente · "+(d.fuente||"Fuente no indicada");
+
+}catch(e){
+estado.textContent="No se pudo cargar el análisis: "+e.message;
+}
+}
+
+
+async function obtenerAnalisisMultitemporal(){
+    const estado = document.getElementById("multiStatus");
+    estado.textContent = "Actualizando radar multitemporal...";
+
+    try{
+        const r = await fetch(
+            "https://alexvasquez9523-cmyk.github.io/btc-monitor-sv/analysis_multitemporal.json?t=" + Date.now(),
+            {cache:"no-store"}
+        );
+        if(!r.ok) throw Error("Error HTTP " + r.status);
+
+        const d = await r.json();
+        const score = Math.max(-100, Math.min(100, Number(d.consenso_puntuacion) || 0));
+        const angle = score * 0.9;
+
+        document.getElementById("gaugeNeedle").style.transform =
+            "rotate(" + angle + "deg)";
+        document.getElementById("multiScore").textContent =
+            (score > 0 ? "+" : "") + score.toFixed(2);
+
+        const signal = document.getElementById("multiSignal");
+        signal.textContent = d.senal_general || "SIN SEÑAL";
+        signal.className = "scenario " +
+            (d.senal_general === "COMPRAR" ? "green" :
+             d.senal_general === "VENDER" ? "red" : "orange");
+
+        const entradas = Object.entries(d.resultados || {});
+        const vigentes = entradas.filter(
+            ([clave, item]) => !item.dato_desactualizado
+        );
+        const atrasadas = entradas.length - vigentes.length;
+
+        const compras = vigentes.filter(
+            ([clave, item]) => item.senal === "COMPRAR"
+        ).length;
+        const ventas = vigentes.filter(
+            ([clave, item]) => item.senal === "VENDER"
+        ).length;
+        const neutras = vigentes.filter(
+            ([clave, item]) => item.senal === "NEUTRO"
+        ).length;
+
+        document.getElementById("multiCount").textContent =
+            vigentes.length + "/" + (d.temporalidades_esperadas ?? 9);
+
+        document.getElementById("multiSummary").textContent =
+            "COMPRAR: " + compras +
+            " · VENDER: " + ventas +
+            " · NEUTRO: " + neutras +
+            " · ATRASADAS: " + atrasadas;
+
+        document.getElementById("multiUpdated").textContent =
+            d.actualizado_utc
+            ? new Date(d.actualizado_utc).toLocaleTimeString("es-SV", {
+                timeZone: "America/El_Salvador",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: true
+            })
+            : "--";
+
+        const grid = document.getElementById("periodGrid");
+        grid.replaceChildren();
+
+        const nombres = {
+            "1min":"1 minuto", "5min":"5 minutos",
+            "15min":"15 minutos", "1h":"1 hora",
+            "4h":"4 horas", "24h":"24 horas",
+            "1sem":"1 semana", "1mes":"1 mes",
+            "1ano":"1 año"
+        };
+
+        for(const [clave, item] of Object.entries(d.resultados || {})){
+            const card = document.createElement("div");
+            card.className = "period-card";
+
+            const small = document.createElement("small");
+            small.textContent = nombres[clave] || clave;
+
+            const strong = document.createElement("strong");
+            strong.textContent =
+                (Number(item.puntuacion) > 0 ? "+" : "") +
+                Number(item.puntuacion).toFixed(2);
+
+            const signalText = document.createElement("span");
+            signalText.textContent =
+                (item.senal || "--") + " · RSI " +
+                (item.rsi ?? "--") + " · " +
+                (item.estado_rsi || "SIN DATO");
+
+            signalText.className =
+                item.senal === "COMPRAR" ? "signal-buy" :
+                item.senal === "VENDER" ? "signal-sell" :
+                "signal-neutral";
+
+            const freshness = document.createElement("small");
+            freshness.textContent = item.dato_desactualizado
+                ? "DATOS ATRASADOS"
+                : "DATOS VIGENTES";
+            freshness.style.display = "block";
+            freshness.style.marginTop = "5px";
+            freshness.style.color = item.dato_desactualizado
+                ? "#ff7777"
+                : "#65d98b";
+
+            card.append(small, strong, signalText, freshness);
+            grid.appendChild(card);
+        }
+
+        const errores = Object.keys(d.errores || {});
+        estado.textContent = errores.length
+            ? "Radar actualizado · Revisar: " + errores.join(", ")
+            : "Radar actualizado · " + vigentes.length +
+              " temporalidades vigentes · " + atrasadas +
+              " atrasadas. Consenso calculado solo con datos vigentes.";
+
+    }catch(e){
+        estado.textContent = "No se pudo cargar el radar: " + e.message;
+    }
+}
+
+async function obtenerPrecio(){
+try{
+const r=await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true");
+if(!r.ok)throw Error("CoinGecko no disponible");
+const d=await r.json();
+if(precioEnVivo)return;
+precioBTC=Number(d.bitcoin.usd);
+const cambio=Number(d.bitcoin.usd_24h_change);
+document.getElementById("price").textContent=formatoUSD(precioBTC);
+const c=document.getElementById("change");
+c.textContent=(cambio>=0?"▲ +":"▼ ")+cambio.toFixed(2)+"% (24 horas)";
+c.className=cambio>=0?"green":"red";
+document.getElementById("updated").textContent="Respaldo CoinGecko · "+new Date().toLocaleTimeString();
+comprobarAlerta();
+}catch(e){
+if(!precioEnVivo)document.getElementById("updated").textContent="Esperando conexión de mercado...";
+}
+}
+
+function conectarPrecioEnVivo(){
+const estado=document.getElementById("updated");
+if(!("WebSocket" in window)){
+estado.textContent="WebSocket no disponible · respaldo CoinGecko";
+return;
+}
+
+const ws=new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@ticker");
+conexionBTC=ws;
+
+ws.onopen=()=>{
+estado.textContent="Conectado a Binance · esperando cotización...";
+};
+
+ws.onmessage=(evento)=>{
+try{
+const d=JSON.parse(evento.data);
+const precio=Number(d.c);
+const cambio=Number(d.P);
+if(!Number.isFinite(precio)||!Number.isFinite(cambio))return;
+
+precioBTC=precio;
+precioEnVivo=true;
+document.getElementById("price").textContent=formatoUSD(precioBTC);
+const c=document.getElementById("change");
+c.textContent=(cambio>=0?"▲ +":"▼ ")+cambio.toFixed(2)+"% (24 horas)";
+c.className=cambio>=0?"green":"red";
+estado.textContent="EN VIVO · Binance · "+new Date().toLocaleTimeString();
+comprobarAlerta();
+}catch(e){
+estado.textContent="Error procesando cotización";
+}
+};
+
+ws.onerror=()=>{
+try{ws.close();}catch(e){}
+};
+
+ws.onclose=()=>{
+if(conexionBTC===ws){
+precioEnVivo=false;
+estado.textContent="Conexión interrumpida · reconectando...";
+obtenerPrecio();
+conectarPrecioEnVivo();
+setTimeout(()=>{
+if(conexionBTC===ws)conectarPrecioEnVivo();
+},5000);
+}
+};
+}
+
+
+function conectarVelasEnVivo(intervalo){
+if(conexionVelas){
+const anterior=conexionVelas;
+conexionVelas=null;
+try{anterior.close();}catch(e){}
+}
+
+periodoVelas=intervalo;
+const ws=new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@kline_"+intervalo);
+conexionVelas=ws;
+
+ws.onmessage=(evento)=>{
+if(conexionVelas!==ws)return;
+try{
+const datos=JSON.parse(evento.data);
+const k=datos.k;
+if(!k||!btcCandles)return;
+
+const vela={
+time:Math.floor(Number(k.t)/1000),
+open:Number(k.o),
+high:Number(k.h),
+low:Number(k.l),
+close:Number(k.c)
+};
+
+if(
+Number.isFinite(vela.time)&&
+Number.isFinite(vela.open)&&
+Number.isFinite(vela.high)&&
+Number.isFinite(vela.low)&&
+Number.isFinite(vela.close)
+){
+btcCandles.update(vela);
+
+const ultima=velasHistoricas[velasHistoricas.length-1];
+if(ultima&&ultima.time===vela.time){
+velasHistoricas[velasHistoricas.length-1]=vela;
+}else{
+velasHistoricas.push(vela);
+}
+
+actualizarEMAs();
+
+const volumenActual=Number(k.v);
+if(btcVolume&&Number.isFinite(volumenActual)&&volumenActual>=0){
+btcVolume.update({
+time:vela.time,
+value:volumenActual,
+color:vela.close>=vela.open?"rgba(34,197,94,0.65)":"rgba(239,68,68,0.65)"
+});
+}
+}
+}catch(e){
+console.error("Error actualizando vela:",e);
+}
+};
+
+ws.onerror=()=>{
+try{ws.close();}catch(e){}
+};
+
+ws.onclose=()=>{
+if(conexionVelas===ws){
+conexionVelas=null;
+setTimeout(()=>{
+if(!conexionVelas&&periodoVelas===intervalo){
+conectarVelasEnVivo(intervalo);
+}
+},3000);
+}
+};
+}
+
+async function cambiarPeriodo(dias,boton){
+document.querySelectorAll(".periods button").forEach(b=>b.classList.remove("active"));
+boton.classList.add("active");
+document.getElementById("chartStatus").textContent="Cargando velas de Binance...";
+
+try{
+if(typeof LightweightCharts==="undefined")throw Error("No se pudo cargar Lightweight Charts");
+
+const configuracion={
+1:{intervalo:"5m",limite:288,nombre:"24 horas"},
+7:{intervalo:"1h",limite:168,nombre:"7 días"},
+30:{intervalo:"4h",limite:180,nombre:"30 días"},
+365:{intervalo:"1d",limite:365,nombre:"1 año"}
+};
+
+const cfg=configuracion[dias];
+if(!cfg)throw Error("Periodo no válido");
+
+const url="https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval="+cfg.intervalo+"&limit="+cfg.limite;
+const respuesta=await fetch(url);
+if(!respuesta.ok)throw Error("Binance respondió: "+respuesta.status);
+
+const datos=await respuesta.json();
+if(!Array.isArray(datos)||!datos.length)throw Error("Binance no devolvió velas");
+
+const velas=datos.map(k=>({
+time:Math.floor(Number(k[0])/1000),
+open:Number(k[1]),
+high:Number(k[2]),
+low:Number(k[3]),
+close:Number(k[4])
+})).filter(v=>
+Number.isFinite(v.time)&&
+Number.isFinite(v.open)&&
+Number.isFinite(v.high)&&
+Number.isFinite(v.low)&&
+Number.isFinite(v.close)
+);
+
+const volumenes=datos.map(k=>({
+time:Math.floor(Number(k[0])/1000),
+value:Number(k[5]),
+color:Number(k[4])>=Number(k[1])?"rgba(34,197,94,0.65)":"rgba(239,68,68,0.65)"
+})).filter(v=>Number.isFinite(v.time)&&Number.isFinite(v.value)&&v.value>=0);
+
+
+
+if(!velas.length)throw Error("No hay velas válidas");
+
+const contenedor=document.getElementById("btcChart");
+
+if(!btcChart){
+btcChart=LightweightCharts.createChart(contenedor,{
+autoSize:true,
+layout:{
+background:{type:LightweightCharts.ColorType.Solid,color:"#0b1220"},
+textColor:"#94a3b8",
+fontFamily:"Arial, sans-serif"
+},
+grid:{
+vertLines:{color:"rgba(148,163,184,0.08)"},
+horzLines:{color:"rgba(148,163,184,0.10)"}
+},
+rightPriceScale:{
+borderColor:"#334155",
+scaleMargins:{top:0.12,bottom:0.12}
+},
+timeScale:{
+borderColor:"#334155",
+timeVisible:true,
+secondsVisible:false,
+rightOffset:8,
+barSpacing:8,
+minBarSpacing:3,
+fixLeftEdge:true,
+lockVisibleTimeRangeOnResize:true
+},
+handleScroll:{
+mouseWheel:true,
+pressedMouseMove:true,
+horzTouchDrag:true,
+vertTouchDrag:false
+},
+handleScale:{
+axisPressedMouseMove:true,
+mouseWheel:true,
+pinch:true
+},
+crosshair:{
+mode:LightweightCharts.CrosshairMode.Magnet
+},
+localization:{
+locale:"es-SV",
+priceFormatter:precio=>"$"+precio.toLocaleString("en-US",{
+minimumFractionDigits:2,
+maximumFractionDigits:2
+})
+}
+});
+
+btcCandles=btcChart.addSeries(LightweightCharts.CandlestickSeries,{
+upColor:"#22c55e",
+downColor:"#ef4444",
+borderUpColor:"#22c55e",
+borderDownColor:"#ef4444",
+wickUpColor:"#22c55e",
+wickDownColor:"#ef4444",
+priceLineVisible:true,
+priceLineWidth:2,
+lastValueVisible:true,
+wickVisible:true,
+borderVisible:true,
+priceFormat:{type:"price",precision:2,minMove:0.01}
+});
+
+btcVolume=btcChart.addSeries(LightweightCharts.HistogramSeries,{
+priceFormat:{type:"volume"},
+priceScaleId:"volume",
+lastValueVisible:false,
+priceLineVisible:false
+});
+
+btcEMA20=btcChart.addSeries(LightweightCharts.LineSeries,{
+color:"#38bdf8",
+lineWidth:2,
+priceLineVisible:false,
+lastValueVisible:true,
+title:"EMA 20"
+});
+
+btcEMA50=btcChart.addSeries(LightweightCharts.LineSeries,{
+color:"#f59e0b",
+lineWidth:2,
+priceLineVisible:false,
+lastValueVisible:true,
+title:"EMA 50"
+});
+
+btcChart.priceScale("volume").applyOptions({
+scaleMargins:{top:0.82,bottom:0}
+});
+}
+
+velasHistoricas=velas.slice();
+btcCandles.setData(velas);
+btcVolume.setData(volumenes);
+actualizarEMAs();
+conectarVelasEnVivo(cfg.intervalo);
+btcChart.timeScale().fitContent();
+
+document.getElementById("chartStatus").textContent=
+"Binance · "+cfg.nombre+" · "+velas.length+" velas OHLC reales · USD";
+
+}catch(e){
+document.getElementById("chartStatus").textContent=
+"No se pudo cargar la gráfica: "+e.message;
+}
+}
+
+function crearAlerta(){
+alerta=Number(document.getElementById("alertPrice").value);
+if(!Number.isFinite(alerta)||alerta<=0){
+alert("Introduce un precio válido");
+return;
+}
+activarAvisos();
+alertaNotificada=false;
+try{
+localStorage.setItem("btcAlertaPrecio",String(alerta));
+localStorage.setItem("btcAlertaNotificada","0");
+}catch(e){console.warn("No se pudo guardar la alerta:",e);}
+document.getElementById("alertStatus").className="muted";
+document.getElementById("alertStatus").textContent="Alerta configurada: "+formatoUSD(alerta);
+comprobarAlerta();
+}
+
+function cancelarAlerta(){
+alerta=0;
+alertaNotificada=false;
+try{
+localStorage.removeItem("btcAlertaPrecio");
+localStorage.removeItem("btcAlertaNotificada");
+}catch(e){console.warn("No se pudo cancelar la alerta:",e);}
+document.getElementById("alertPrice").value="";
+document.getElementById("alertStatus").className="muted";
+document.getElementById("alertStatus").textContent="Sin alerta configurada";
+}
+
+function activarAvisos(){
+try{
+const AudioCtx=window.AudioContext||window.webkitAudioContext;
+if(AudioCtx){
+if(!contextoAudioAlerta) contextoAudioAlerta=new AudioCtx();
+contextoAudioAlerta.resume();
+}
+}catch(e){console.warn("Audio no disponible:",e);}
+try{
+if("Notification" in window && Notification.permission==="default"){
+Notification.requestPermission().then(p=>{
+console.log("Permiso de notificaciones:",p);
+}).catch(e=>console.warn("Permiso no disponible:",e));
+}
+}catch(e){console.warn("Notificaciones no disponibles:",e);}
+}
+
+function reproducirSonidoAlerta(){
+try{
+if(!contextoAudioAlerta)return;
+const osc=contextoAudioAlerta.createOscillator();
+const gain=contextoAudioAlerta.createGain();
+osc.type="sine";
+osc.frequency.setValueAtTime(880,contextoAudioAlerta.currentTime);
+gain.gain.setValueAtTime(0.25,contextoAudioAlerta.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001,contextoAudioAlerta.currentTime+0.8);
+osc.connect(gain);
+gain.connect(contextoAudioAlerta.destination);
+osc.start();
+osc.stop(contextoAudioAlerta.currentTime+0.8);
+}catch(e){console.warn("No se pudo reproducir el sonido:",e);}
+}
+
+function enviarNotificacionAlerta(){
+try{
+if("Notification" in window && Notification.permission==="granted"){
+new Notification("BTC MONITOR SV",{
+body:"Bitcoin alcanzó el objetivo de "+formatoUSD(alerta),
+tag:"btc-objetivo-alcanzado"
+});
+}
+}catch(e){console.warn("No se pudo enviar la notificación:",e);}
+}
+
+function crearAlertaBajista(){
+alertaBajista=Number(document.getElementById("alertPriceDown").value);
+if(!Number.isFinite(alertaBajista)||alertaBajista<=0){
+alert("Introduce un precio mínimo válido");
+return;
+}
+activarAvisos();
+alertaBajistaNotificada=false;
+try{
+localStorage.setItem("btcAlertaBajista",String(alertaBajista));
+localStorage.setItem("btcAlertaBajistaNotificada","0");
+}catch(e){console.warn("No se pudo guardar la alerta bajista:",e);}
+const estado=document.getElementById("alertDownStatus");
+estado.className="muted";
+estado.textContent="Alerta bajista configurada: "+formatoUSD(alertaBajista);
+comprobarAlerta();
+}
+
+function cancelarAlertaBajista(){
+alertaBajista=0;
+alertaBajistaNotificada=false;
+try{
+localStorage.removeItem("btcAlertaBajista");
+localStorage.removeItem("btcAlertaBajistaNotificada");
+}catch(e){console.warn("No se pudo cancelar la alerta bajista:",e);}
+document.getElementById("alertPriceDown").value="";
+const estado=document.getElementById("alertDownStatus");
+estado.className="muted";
+estado.textContent="Sin alerta bajista configurada";
+}
+
+function comprobarAlerta(){
+if(!precioBTC)return;
+
+if(alerta>0){
+const estado=document.getElementById("alertStatus");
+if(precioBTC>=alerta){
+estado.textContent="🎯 OBJETIVO ALCISTA ALCANZADO: "+formatoUSD(alerta);
+estado.className="green";
+if(!alertaNotificada){
+reproducirSonidoAlerta();
+enviarNotificacionAlerta();
+alertaNotificada=true;
+try{localStorage.setItem("btcAlertaNotificada","1");}catch(e){}
+}
+}else{
+estado.textContent="Esperando subida hasta "+formatoUSD(alerta);
+estado.className="muted";
+}
+}
+
+if(alertaBajista>0){
+const estadoBajista=document.getElementById("alertDownStatus");
+if(precioBTC<=alertaBajista){
+estadoBajista.textContent="🎯 OBJETIVO BAJISTA ALCANZADO: "+formatoUSD(alertaBajista);
+estadoBajista.className="green";
+if(!alertaBajistaNotificada){
+reproducirSonidoAlerta();
+try{
+if("Notification" in window && Notification.permission==="granted"){
+new Notification("BTC MONITOR SV",{body:"Bitcoin bajó hasta "+formatoUSD(alertaBajista),tag:"btc-objetivo-bajista"});
+}
+}catch(e){console.warn("No se pudo enviar la notificación bajista:",e);}
+alertaBajistaNotificada=true;
+try{localStorage.setItem("btcAlertaBajistaNotificada","1");}catch(e){}
+}
+}else{
+estadoBajista.textContent="Esperando bajada hasta "+formatoUSD(alertaBajista);
+estadoBajista.className="muted";
+}
+}
+}
+
+function calcularInversion(){
+const invertido=Number(document.getElementById("investment").value);
+const cantidad=Number(document.getElementById("btcAmount").value);
+if(!invertido||cantidad<=0||!precioBTC){alert("Introduce los datos y espera el precio de BTC");return;}
+const valor=cantidad*precioBTC;
+const ganancia=valor-invertido;
+document.getElementById("investmentResult").textContent="Valor actual: "+formatoUSD(valor);
+const p=document.getElementById("profit");
+p.textContent=(ganancia>=0?"Ganancia: ":"Pérdida: ")+formatoUSD(Math.abs(ganancia));
+p.className=ganancia>=0?"green":"red";
+}
+
+obtenerPrecio();
+conectarPrecioEnVivo();
+obtenerAnalisis();
+cambiarPeriodo(1,document.querySelector(".periods button"));
+setInterval(()=>{if(!precioEnVivo)obtenerPrecio();},60000);
+setInterval(obtenerAnalisis,60000);
+setInterval(obtenerAnalisisMultitemporal,10000);
+</script>  </body>
+</html>

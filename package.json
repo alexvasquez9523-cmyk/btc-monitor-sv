@@ -1,0 +1,24 @@
+{
+  "name": "btc_monitor_sv",
+  "version": "1.0.0",
+  "description": "",
+  "main": ".btc_monitor_check.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexvasquez9523-cmyk/btc-monitor-sv.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/alexvasquez9523-cmyk/btc-monitor-sv/issues"
+  },
+  "homepage": "https://github.com/alexvasquez9523-cmyk/btc-monitor-sv#readme",
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  }
+}

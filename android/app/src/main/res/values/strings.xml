@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BTC MONITOR SV</string>
+    <string name="title_activity_main">BTC MONITOR SV</string>
+    <string name="package_name">sv.btcmonitor.app</string>
+    <string name="custom_url_scheme">sv.btcmonitor.app</string>
+</resources>
