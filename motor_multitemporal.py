@@ -3,7 +3,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 
-API = "https://api.binance.com/api/v3/klines"
+API = "https://data-api.binance.vision/api/v3/klines"
 SALIDA = "analysis_multitemporal.json"
 
 # intervalo, limite, peso_consenso, barras_para_momentum
