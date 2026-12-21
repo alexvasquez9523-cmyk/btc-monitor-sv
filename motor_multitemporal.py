@@ -61,6 +61,19 @@ def descargar_velas(intervalo, limite):
     } for v in datos]
 
 
+
+def obtener_precio_actual():
+    url = "https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "BTC-Monitor-SV/2.1"}
+    )
+    with urllib.request.urlopen(req, timeout=15) as r:
+        datos = json.load(r)
+
+    return float(datos["price"])
+
+
 def ema(valores, periodo):
     factor = 2 / (periodo + 1)
     resultado = [valores[0]]
@@ -239,6 +252,11 @@ def analizar_periodo(nombre, intervalo, velas, momentum_barras):
 
 
 def ejecutar():
+    precio_actual = obtener_precio_actual()
+    precio_actual_utc = datetime.now(timezone.utc).isoformat()
+
+    print(f"Precio BTC actual Binance: ${precio_actual:,.2f}")
+
     resultados = {}
     errores = {}
 
@@ -254,6 +272,11 @@ def ejecutar():
                 velas,
                 momentum_barras
             )
+
+            resultado["precio_cierre_temporalidad_usd"] = resultado["precio_usd"]
+            resultado["precio_actual_usd"] = round(precio_actual, 2)
+            resultado["precio_usd"] = round(precio_actual, 2)
+            resultado["precio_actual_utc"] = precio_actual_utc
 
             resultado["peso_consenso"] = peso
             resultados[nombre] = resultado
@@ -315,6 +338,8 @@ def ejecutar():
         "activo": "Bitcoin",
         "simbolo": "BTC",
         "fuente_principal": "Binance",
+        "precio_actual_usd": round(precio_actual, 2),
+        "precio_actual_utc": precio_actual_utc,
         "consenso_puntuacion": consenso,
         "senal_general": senal_general,
         "temporalidades_calculadas": len(resultados),
