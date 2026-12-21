@@ -613,6 +613,7 @@ if(!r.ok)throw Error("CoinGecko no disponible");
 const d=await r.json();
 if(precioEnVivo)return;
 precioBTC=Number(d.bitcoin.usd);
+actualizarInversionGuardada();
 const cambio=Number(d.bitcoin.usd_24h_change);
 document.getElementById("price").textContent=formatoUSD(precioBTC);
 const c=document.getElementById("change");
@@ -647,6 +648,7 @@ const cambio=Number(d.P);
 if(!Number.isFinite(precio)||!Number.isFinite(cambio))return;
 
 precioBTC=precio;
+actualizarInversionGuardada();
 precioEnVivo=true;
 document.getElementById("price").textContent=formatoUSD(precioBTC);
 const c=document.getElementById("change");
@@ -667,6 +669,7 @@ ws.onclose=()=>{
 if(conexionBTC===ws){
 precioEnVivo=false;
 estado.textContent="Conexión interrumpida · reconectando...";
+cargarInversion();
 obtenerPrecio();
 conectarPrecioEnVivo();
 setTimeout(()=>{
@@ -1056,17 +1059,92 @@ estadoBajista.className="muted";
 }
 }
 
-function calcularInversion(){
-const invertido=Number(document.getElementById("investment").value);
-const cantidad=Number(document.getElementById("btcAmount").value);
-if(!invertido||cantidad<=0||!precioBTC){alert("Introduce los datos y espera el precio de BTC");return;}
-const valor=cantidad*precioBTC;
-const ganancia=valor-invertido;
-document.getElementById("investmentResult").textContent="Valor actual: "+formatoUSD(valor);
-const p=document.getElementById("profit");
-p.textContent=(ganancia>=0?"Ganancia: ":"Pérdida: ")+formatoUSD(Math.abs(ganancia));
-p.className=ganancia>=0?"green":"red";
+
+function guardarInversion(){
+    try{
+        localStorage.setItem("btcMonitorInversionUSD",
+            document.getElementById("investment").value);
+        localStorage.setItem("btcMonitorCantidadBTC",
+            document.getElementById("btcAmount").value);
+    }catch(e){
+        console.error("No se pudo guardar la inversión",e);
+    }
 }
+
+function actualizarInversionGuardada(){
+    const invertido=Number(document.getElementById("investment").value);
+    const cantidad=Number(document.getElementById("btcAmount").value);
+    const resultado=document.getElementById("investmentResult");
+    const p=document.getElementById("profit");
+
+    if(!Number.isFinite(invertido)||invertido<=0||
+       !Number.isFinite(cantidad)||cantidad<=0){
+        resultado.textContent="Valor: --";
+        p.textContent="";
+        return;
+    }
+
+    if(!Number.isFinite(precioBTC)||precioBTC<=0){
+        resultado.textContent="Inversión guardada · esperando precio BTC";
+        p.textContent="";
+        return;
+    }
+
+    const valor=cantidad*precioBTC;
+    const ganancia=valor-invertido;
+
+    resultado.textContent="Valor actual: "+formatoUSD(valor);
+    p.textContent=(ganancia>=0?"Ganancia: ":"Pérdida: ")+
+        formatoUSD(Math.abs(ganancia));
+    p.className=ganancia>=0?"green":"red";
+}
+
+function cargarInversion(){
+    try{
+        const invertido=localStorage.getItem("btcMonitorInversionUSD");
+        const cantidad=localStorage.getItem("btcMonitorCantidadBTC");
+
+        if(invertido!==null)
+            document.getElementById("investment").value=invertido;
+        if(cantidad!==null)
+            document.getElementById("btcAmount").value=cantidad;
+    }catch(e){
+        console.error("No se pudo recuperar la inversión",e);
+    }
+
+    document.getElementById("investment").addEventListener("input",()=>{
+        guardarInversion();
+        actualizarInversionGuardada();
+    });
+
+    document.getElementById("btcAmount").addEventListener("input",()=>{
+        guardarInversion();
+        actualizarInversionGuardada();
+    });
+
+    actualizarInversionGuardada();
+}
+
+function calcularInversion(){
+    guardarInversion();
+
+    const invertido=Number(document.getElementById("investment").value);
+    const cantidad=Number(document.getElementById("btcAmount").value);
+
+    if(!Number.isFinite(invertido)||invertido<=0||
+       !Number.isFinite(cantidad)||cantidad<=0){
+        alert("Introduce el capital invertido y la cantidad de BTC");
+        return;
+    }
+
+    if(!precioBTC){
+        alert("Espera a que se actualice el precio de BTC");
+        return;
+    }
+
+    actualizarInversionGuardada();
+}
+
 
 obtenerPrecio();
 conectarPrecioEnVivo();
