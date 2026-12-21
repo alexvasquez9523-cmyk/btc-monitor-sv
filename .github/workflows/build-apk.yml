@@ -27,7 +27,7 @@ jobs:
         uses: android-actions/setup-android@v4
         
       - name: Instalar Android SDK 37
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias
         run: npm ci
