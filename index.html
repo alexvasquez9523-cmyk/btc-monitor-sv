@@ -1219,7 +1219,9 @@ obtenerAnalisis();
 cambiarPeriodo(1,document.querySelector(".periods button"));
 setInterval(()=>{if(!precioEnVivo)obtenerPrecio();},60000);
 setInterval(obtenerAnalisis,60000);
-setInterval(obtenerAnalisisMultitemporal,10000);
-</script>  <script src="./panel_v3.js" defer></script>
+// Radar principal actualizado por WebSocket.
+</script>  <script src="./radar_principal_ws.js" defer></script>
+<script src="./integrar_radar_principal_ws.js" defer></script>
+<script src="./panel_v3.js" defer></script>
 </body>
 </html>
