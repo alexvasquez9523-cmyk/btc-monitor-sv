@@ -1,0 +1,101 @@
+{
+  "generado_utc": "2026-12-23T06:45:37.745415+00:00",
+  "total_senales": 51,
+  "total_evaluaciones": 19,
+  "conteo_senales": {
+    "DATOS INSUFICIENTES": 2,
+    "NEUTRAL": 25,
+    "ALERTA ANTICIPADA DE COMPRA": 5,
+    "BAJISTA": 1,
+    "ALERTA ANTICIPADA DE VENTA": 18
+  },
+  "ultima_senal": {
+    "id": "1798006525511_40",
+    "timestamp": 1798006525.5116181,
+    "fecha_utc": "2026-12-23T06:15:25.511618+00:00",
+    "precio_referencia": 47098.4,
+    "precios_exchanges": {
+      "BINANCE": 47155.4,
+      "COINBASE": 47093.94,
+      "KRAKEN": 47098.4
+    },
+    "exchanges": [
+      {
+        "exchange": "BINANCE",
+        "activo": true,
+        "operaciones": 1509,
+        "presion": -28.251592177077267,
+        "aceleracion": 53.38953739892761,
+        "estado_aceleracion": "ACELERACION COMPRADORA",
+        "divergencia": "SIN DIVERGENCIA CLARA",
+        "variacion_precio": 0.006547232086289481,
+        "grandes_compra": 0,
+        "grandes_venta": 0,
+        "precio": 47155.4,
+        "edad_ultimo_dato": 0.12
+      },
+      {
+        "exchange": "COINBASE",
+        "activo": true,
+        "operaciones": 403,
+        "presion": -62.926141353272314,
+        "aceleracion": -103.58606428033534,
+        "estado_aceleracion": "ACELERACION VENDEDORA",
+        "divergencia": "SIN DIVERGENCIA CLARA",
+        "variacion_precio": 0.009490719467165298,
+        "grandes_compra": 0,
+        "grandes_venta": 44891.840845576,
+        "precio": 47093.94,
+        "edad_ultimo_dato": 0.14
+      },
+      {
+        "exchange": "KRAKEN",
+        "activo": true,
+        "operaciones": 47,
+        "presion": -85.73078943331403,
+        "aceleracion": 35.23039717926065,
+        "estado_aceleracion": "ACELERACION COMPRADORA",
+        "divergencia": "SIN DIVERGENCIA CLARA",
+        "variacion_precio": 0.015583312626345816,
+        "grandes_compra": 0,
+        "grandes_venta": 0,
+        "precio": 47098.4,
+        "edad_ultimo_dato": 8.8
+      }
+    ],
+    "senal": "ALERTA ANTICIPADA DE VENTA",
+    "puntuacion": -46.08,
+    "fuerza": 46.1,
+    "confianza_experimental": 46.1,
+    "confirmacion": "ALTA",
+    "bloqueo_divergencia": false,
+    "motivo": "SIN BLOQUEO POR DIVERGENCIA"
+  },
+  "estadisticas_horizontes": {
+    "5 minutos": {
+      "evaluaciones_validas": 7,
+      "aciertos": 3,
+      "fallos": 4,
+      "precision_porcentual": 42.9
+    },
+    "15 minutos": {
+      "evaluaciones_validas": 0,
+      "aciertos": 0,
+      "fallos": 0,
+      "precision_porcentual": null
+    },
+    "30 minutos": {
+      "evaluaciones_validas": 0,
+      "aciertos": 0,
+      "fallos": 0,
+      "precision_porcentual": null
+    },
+    "60 minutos": {
+      "evaluaciones_validas": 0,
+      "aciertos": 0,
+      "fallos": 0,
+      "precision_porcentual": null
+    }
+  },
+  "nota": "Estadisticas experimentales; muestras pequeñas no garantizan resultados futuros."
+}

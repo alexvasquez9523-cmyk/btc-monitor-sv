@@ -264,7 +264,23 @@ header{padding:20px 12px;margin:5px 0 16px}
   .bottom-grid h3{font-size:14px}
   input,button{padding:10px 8px;font-size:12px}
 }
-\n</style>
+\n
+/* PANEL V3 INDEPENDIENTE */
+.v3-panel{width:100%;border-color:#285477}
+.v3-panel h3{color:#38c9ff}
+.v3-panel h4{margin:20px 0 10px;color:#d9eaff}
+.v3-panel .metric{background:linear-gradient(145deg,#172a43,#0d1c30)}
+.v3-panel .metric strong{font-size:clamp(15px,2vw,21px)}
+#v3Signal{color:#f5b942}
+#v3Horizons{margin-top:12px}
+.v3-panel #v3Status{margin-top:14px}
+@media(max-width:600px){
+ .v3-panel .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v3-panel{padding:14px}
+ .v3-panel .metric{padding:10px}
+}
+
+</style>
 </head>
 <body>  <header>
 <h1>₿ BTC MONITOR SV</h1>
@@ -313,6 +329,34 @@ COMPRAR: -- · VENDER: -- · NEUTRO: -- · ATRASADAS: --
 <button onclick="obtenerPrecio()">Actualizar precio</button>
 </div>
 </div>
+<section class="card v3-panel" id="panelV3">
+<h3>🧠 Radar de intención V3</h3>
+<p class="muted">Motor experimental independiente · Binance · Coinbase · Kraken</p>
+<div class="metrics">
+<div class="metric"><small>SEÑAL V3</small><strong id="v3Signal">ESPERANDO DATOS</strong></div>
+<div class="metric"><small>PRECIO DE REFERENCIA</small><strong id="v3Price">--</strong></div>
+<div class="metric"><small>PUNTUACIÓN</small><strong id="v3Score">--</strong></div>
+<div class="metric"><small>CONFIANZA EXPERIMENTAL</small><strong id="v3Confidence">--</strong></div>
+</div>
+<h4>Conexiones independientes en vivo</h4>
+<div class="metrics">
+<div class="metric"><small>BINANCE</small><strong id="v3Binance">CONECTANDO...</strong></div>
+<div class="metric"><small>COINBASE</small><strong id="v3Coinbase">CONECTANDO...</strong></div>
+<div class="metric"><small>KRAKEN</small><strong id="v3Kraken">CONECTANDO...</strong></div>
+<div class="metric"><small>PRECIO EN VIVO</small><strong id="v3LivePrice">--</strong></div>
+</div>
+<h4>Estadísticas históricas</h4>
+<div class="metrics">
+<div class="metric"><small>SEÑALES REGISTRADAS</small><strong id="v3TotalSignals">--</strong></div>
+<div class="metric"><small>EVALUACIONES</small><strong id="v3TotalEvaluations">--</strong></div>
+<div class="metric"><small>ACIERTOS A 5 MIN</small><strong id="v3Wins5">--</strong></div>
+<div class="metric"><small>PRECISIÓN A 5 MIN</small><strong id="v3Accuracy5">--</strong></div>
+</div>
+<div class="period-grid" id="v3Horizons"></div>
+<p class="muted" id="v3Updated">Esperando resumen V3...</p>
+<p class="muted" id="v3Status">Panel independiente. Sin operaciones financieras.</p>
+</section>
+
 <div class="card analysis-card">
 <h3>🤖 Análisis inteligente BTC</h3>
 <p class="muted">Datos generados por el motor de análisis de BTC Monitor SV.</p>
@@ -1176,5 +1220,6 @@ cambiarPeriodo(1,document.querySelector(".periods button"));
 setInterval(()=>{if(!precioEnVivo)obtenerPrecio();},60000);
 setInterval(obtenerAnalisis,60000);
 setInterval(obtenerAnalisisMultitemporal,10000);
-</script>  </body>
+</script>  <script src="./panel_v3.js" defer></script>
+</body>
 </html>
