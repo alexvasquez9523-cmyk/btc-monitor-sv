@@ -165,6 +165,16 @@ min-width:0;
 .period-card small{display:block;color:var(--muted);margin-bottom:7px}
 .period-card strong{display:block;font-size:17px;overflow-wrap:anywhere;color:#eaf5ff}
 .period-card span{display:block;font-size:12px;margin-top:6px}
+.period-card{padding:9px;text-align:center}
+.period-card strong{font-size:16px}
+.mini-gauge{width:100%;max-width:145px;margin:3px auto 0;display:block}
+.mini-gauge svg{width:100%;height:auto;display:block;overflow:visible}
+.mini-needle{transition:transform .6s ease}
+.mini-score{font-size:15px;font-weight:bold;fill:#f8fafc}
+.mini-label{font-size:8px;fill:#a9bdd4}
+.period-card .mini-signal{font-size:11px;font-weight:bold;margin-top:0}
+.period-card .mini-detail{font-size:10px;color:var(--muted);margin-top:4px}
+.period-card .mini-freshness{font-size:9px;margin-top:4px}
 .signal-neutral{color:var(--gold)}
 #multiSignal{margin:8px 0;font-size:26px}
 #emaSignal{display:block;margin:5px 0}
@@ -207,7 +217,54 @@ header{padding:20px 12px;margin:5px 0 16px}
 .chart-card .chart-wrap{height:350px}
 }
 
-</style>
+
+/* MODO ESCRITORIO COMPACTO V1 */
+@media(max-width:800px){
+  body{padding:8px}
+  header{padding:12px 8px;margin:4px 0 10px}
+  header h1{font-size:22px;letter-spacing:1px}
+
+  .top-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+    align-items:start;
+  }
+
+  .radar-card,.price-card{
+    padding:10px;
+    margin-bottom:8px;
+    border-radius:12px;
+    min-width:0;
+  }
+
+  .radar-card h3{font-size:14px}
+  .radar-card>p.muted{font-size:10px}
+  .multi-gauge{margin:5px auto;max-width:100%}
+  #multiSignal{font-size:17px}
+  .radar-card .metrics{grid-template-columns:1fr}
+  .period-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .period-card{padding:5px}
+  .mini-gauge{max-width:95px}
+  .radar-card button{font-size:11px;padding:9px 4px}
+
+  .price-card .price{
+    font-size:clamp(21px,6vw,32px);
+    overflow-wrap:anywhere;
+  }
+  .price-card p{font-size:11px}
+  .price-card button{font-size:11px;padding:9px 4px}
+
+  .analysis-card,.chart-card{padding:12px}
+  .chart-card .chart-wrap{height:320px}
+  .bottom-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  .bottom-grid .card{padding:10px}
+  .bottom-grid h3{font-size:14px}
+  input,button{padding:10px 8px;font-size:12px}
+}
+\n</style>
 </head>
 <body>  <header>
 <h1>₿ BTC MONITOR SV</h1>
@@ -451,7 +508,7 @@ const estado=document.getElementById("analysisStatus");
 estado.textContent="Actualizando análisis...";
 
 try{
-const r=await fetch("./analysis.json?actualizacion="+Date.now(),{cache:"no-store"});
+const r=await fetch("https://alexvasquez9523-cmyk.github.io/btc-monitor-sv/analysis.json?actualizacion="+Date.now(),{cache:"no-store"});
 if(!r.ok)throw Error("Error HTTP "+r.status);
 
 const d=await r.json();
@@ -490,7 +547,7 @@ async function obtenerAnalisisMultitemporal(){
 
     try{
         const r = await fetch(
-            "./analysis_multitemporal.json?t=" + Date.now(),
+            "https://alexvasquez9523-cmyk.github.io/btc-monitor-sv/analysis_multitemporal.json?t=" + Date.now(),
             {cache:"no-store"}
         );
         if(!r.ok) throw Error("Error HTTP " + r.status);
@@ -561,36 +618,80 @@ async function obtenerAnalisisMultitemporal(){
             const card = document.createElement("div");
             card.className = "period-card";
 
-            const small = document.createElement("small");
-            small.textContent = nombres[clave] || clave;
+            const scoreRaw = Number(item.puntuacion);
+            const score = Number.isFinite(scoreRaw)
+                ? Math.max(-100, Math.min(100, scoreRaw))
+                : 0;
+            const angle = score * 0.9;
 
-            const strong = document.createElement("strong");
-            strong.textContent =
-                (Number(item.puntuacion) > 0 ? "+" : "") +
-                Number(item.puntuacion).toFixed(2);
+            card.innerHTML = `
+                <small class="period-title"></small>
+                <div class="mini-gauge">
+                    <svg viewBox="0 0 180 108" role="img">
+                        <path d="M20 90 A70 70 0 0 1 55 29"
+                              fill="none" stroke="#ef4444" stroke-width="10"
+                              stroke-linecap="round"/>
+                        <path d="M55 29 A70 70 0 0 1 125 29"
+                              fill="none" stroke="#f7931a" stroke-width="10"/>
+                        <path d="M125 29 A70 70 0 0 1 160 90"
+                              fill="none" stroke="#22c55e" stroke-width="10"
+                              stroke-linecap="round"/>
+                        <line class="mini-needle" x1="90" y1="90"
+                              x2="90" y2="29" stroke="#ffffff"
+                              stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="90" cy="90" r="4.5" fill="#f7931a"/>
+                        <text x="90" y="76" text-anchor="middle"
+                              class="mini-score"></text>
+                        <text x="18" y="105" class="mini-label">-100</text>
+                        <text x="90" y="105" text-anchor="middle"
+                              class="mini-label">0</text>
+                        <text x="162" y="105" text-anchor="end"
+                              class="mini-label">+100</text>
+                    </svg>
+                </div>
+                <strong class="mini-signal"></strong>
+                <span class="mini-detail"></span>
+                <small class="mini-freshness"></small>
+            `;
 
-            const signalText = document.createElement("span");
-            signalText.textContent =
-                (item.senal || "--") + " · RSI " +
-                (item.rsi ?? "--") + " · " +
-                (item.estado_rsi || "SIN DATO");
+            const nombres = {
+                "1min":"1 minuto", "5min":"5 minutos",
+                "15min":"15 minutos", "1h":"1 hora",
+                "4h":"4 horas", "24h":"24 horas",
+                "1sem":"1 semana", "1mes":"1 mes",
+                "1ano":"1 año"
+            };
 
-            signalText.className =
-                item.senal === "COMPRAR" ? "signal-buy" :
-                item.senal === "VENDER" ? "signal-sell" :
-                "signal-neutral";
+            card.querySelector(".period-title").textContent =
+                nombres[clave] || clave;
 
-            const freshness = document.createElement("small");
+            const needle = card.querySelector(".mini-needle");
+            needle.style.transformOrigin = "90px 90px";
+            needle.style.transform = "rotate(" + angle + "deg)";
+
+            card.querySelector(".mini-score").textContent =
+                Number.isFinite(scoreRaw)
+                    ? (score > 0 ? "+" : "") + score.toFixed(1)
+                    : "--";
+
+            const signal = card.querySelector(".mini-signal");
+            signal.textContent = item.senal || "SIN SEÑAL";
+            signal.className = "mini-signal " +
+                (item.senal === "COMPRAR" ? "signal-buy" :
+                 item.senal === "VENDER" ? "signal-sell" :
+                 "signal-neutral");
+
+            card.querySelector(".mini-detail").textContent =
+                "RSI " + (item.rsi ?? "--") +
+                " · " + (item.estado_rsi || "SIN DATO");
+
+            const freshness = card.querySelector(".mini-freshness");
             freshness.textContent = item.dato_desactualizado
                 ? "DATOS ATRASADOS"
                 : "DATOS VIGENTES";
-            freshness.style.display = "block";
-            freshness.style.marginTop = "5px";
             freshness.style.color = item.dato_desactualizado
-                ? "#ff7777"
-                : "#65d98b";
+                ? "#ff7777" : "#65d98b";
 
-            card.append(small, strong, signalText, freshness);
             grid.appendChild(card);
         }
 
