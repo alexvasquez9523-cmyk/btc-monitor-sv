@@ -36,6 +36,9 @@ jobs:
       - name: Ejecutar motor multitemporal
         run: python motor_multitemporal.py
 
+      - name: Ejecutar proyeccion BTC 24 horas
+        run: python proyeccion_24h.py
+
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
 
