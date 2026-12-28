@@ -265,20 +265,41 @@ header{padding:20px 12px;margin:5px 0 16px}
   input,button{padding:10px 8px;font-size:12px}
 }
 \n
-/* PANEL V3 INDEPENDIENTE */
-.v3-panel{width:100%;border-color:#285477}
-.v3-panel h3{color:#38c9ff}
-.v3-panel h4{margin:20px 0 10px;color:#d9eaff}
-.v3-panel .metric{background:linear-gradient(145deg,#172a43,#0d1c30)}
-.v3-panel .metric strong{font-size:clamp(15px,2vw,21px)}
-#v3Signal{color:#f5b942}
-#v3Horizons{margin-top:12px}
-.v3-panel #v3Status{margin-top:14px}
+/* PANEL V4 INDEPENDIENTE */
+.v4-panel{width:100%;border-color:#285477}
+.v4-panel h3{color:#38c9ff}
+.v4-panel h4{margin:20px 0 10px;color:#d9eaff}
+.v4-panel .metric{background:linear-gradient(145deg,#172a43,#0d1c30)}
+.v4-panel .metric strong{font-size:clamp(15px,2vw,21px)}
+.v4-status{margin:12px 0;padding:10px;border-radius:8px;background:#172a43;color:#f5b942;font-weight:bold}
+.v4-window{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.v4-window .metric{padding:12px;border-radius:10px}
+.v4-bar{height:7px;margin:10px 0;background:#071525;border-radius:8px;overflow:hidden}
+.v4-bar span{display:block;width:0;height:100%;background:#20d997;transition:width .3s}
+.v4-reasons{padding:10px;background:#172a43;border-radius:8px;line-height:1.7}
+.v4-panel #v4Signal{color:#f5b942}
 @media(max-width:600px){
- .v3-panel .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
- .v3-panel{padding:14px}
- .v3-panel .metric{padding:10px}
+ .v4-panel .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v4-window{grid-template-columns:1fr}
+ .v4-panel{padding:14px}
+ .v4-panel .metric{padding:10px}
 }
+
+
+/* PROYECCION 24H INTEGRADA EN V4 */
+.v4-proy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.v4-proy-stat{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0}
+.v4-proy-stat small{display:block;color:var(--muted);font-size:11px}
+.v4-proy-stat strong{display:block;margin-top:6px;font-size:clamp(15px,3vw,21px);overflow-wrap:anywhere}
+.v4-proy-chart{width:100%;height:auto;display:block;background:var(--panel2);border:1px solid var(--border);border-radius:12px;margin:12px 0}
+.v4-proy-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin:8px 0}
+.v4-proy-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.v4-proy-table-wrap{overflow-x:auto;margin-top:12px}
+.v4-proy-table{width:100%;border-collapse:collapse;min-width:680px;font-size:12px}
+.v4-proy-table th,.v4-proy-table td{padding:9px 7px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+.v4-proy-table th:first-child,.v4-proy-table td:first-child{text-align:left}
+.v4-proy-table th{color:var(--muted);font-weight:600}
+@media(max-width:600px){.v4-proy-grid{grid-template-columns:1fr 1fr}}
 
 </style>
 </head>
@@ -329,32 +350,150 @@ COMPRAR: -- · VENDER: -- · NEUTRO: -- · ATRASADAS: --
 <button onclick="obtenerPrecio()">Actualizar precio</button>
 </div>
 </div>
-<section class="card v3-panel" id="panelV3">
-<h3>🧠 Radar de intención V3</h3>
+<section class="card v4-panel" id="panelV4">
+<h3>🧠 Radar de intención V4</h3>
 <p class="muted">Motor experimental independiente · Binance · Coinbase · Kraken</p>
+
+<div class="v4-status" id="v4Freshness">Esperando datos V4...</div>
+
 <div class="metrics">
-<div class="metric"><small>SEÑAL V3</small><strong id="v3Signal">ESPERANDO DATOS</strong></div>
-<div class="metric"><small>PRECIO DE REFERENCIA</small><strong id="v3Price">--</strong></div>
-<div class="metric"><small>PUNTUACIÓN</small><strong id="v3Score">--</strong></div>
-<div class="metric"><small>CONFIANZA EXPERIMENTAL</small><strong id="v3Confidence">--</strong></div>
+  <div class="metric">
+    <small>SEÑAL V4</small>
+    <strong id="v4Signal">ESPERANDO DATOS</strong>
+  </div>
+  <div class="metric">
+    <small>ÍNDICE DE FUERZA</small>
+    <strong id="v4Index">-- / 100</strong>
+  </div>
+  <div class="metric">
+    <small>PUNTUACIÓN TÉCNICA</small>
+    <strong id="v4Technical">--</strong>
+  </div>
 </div>
-<h4>Conexiones independientes en vivo</h4>
+
+<h4>Conexiones independientes</h4>
 <div class="metrics">
-<div class="metric"><small>BINANCE</small><strong id="v3Binance">CONECTANDO...</strong></div>
-<div class="metric"><small>COINBASE</small><strong id="v3Coinbase">CONECTANDO...</strong></div>
-<div class="metric"><small>KRAKEN</small><strong id="v3Kraken">CONECTANDO...</strong></div>
-<div class="metric"><small>PRECIO EN VIVO</small><strong id="v3LivePrice">--</strong></div>
+  <div class="metric"><small>BINANCE</small><strong id="v4Binance">--</strong></div>
+  <div class="metric"><small>COINBASE</small><strong id="v4Coinbase">--</strong></div>
+  <div class="metric"><small>KRAKEN</small><strong id="v4Kraken">--</strong></div>
 </div>
-<h4>Estadísticas históricas</h4>
+
+<h4>Presión por temporalidad</h4>
+<div class="v4-window">
+  <div class="metric">
+    <small>1 MINUTO · PRESIÓN</small>
+    <strong id="v41mPressure">--</strong>
+    <div class="v4-bar"><span id="v41mBar"></span></div>
+    <small id="v41mCoverage">--</small>
+    <strong id="v41mCompleta">--</strong>
+    <small>Operaciones: <span id="v41mTrades">--</span></small>
+  </div>
+  <div class="metric">
+    <small>5 MINUTOS · PRESIÓN</small>
+    <strong id="v45mPressure">--</strong>
+    <div class="v4-bar"><span id="v45mBar"></span></div>
+    <small id="v45mCoverage">--</small>
+    <strong id="v45mCompleta">--</strong>
+    <small>Operaciones: <span id="v45mTrades">--</span></small>
+  </div>
+  <div class="metric">
+    <small>15 MINUTOS · PRESIÓN</small>
+    <strong id="v415mPressure">--</strong>
+    <div class="v4-bar"><span id="v415mBar"></span></div>
+    <small id="v415mCoverage">--</small>
+    <strong id="v415mCompleta">--</strong>
+    <small>Operaciones: <span id="v415mTrades">--</span></small>
+  </div>
+</div>
+
+<h4>Microanálisis</h4>
 <div class="metrics">
-<div class="metric"><small>SEÑALES REGISTRADAS</small><strong id="v3TotalSignals">--</strong></div>
-<div class="metric"><small>EVALUACIONES</small><strong id="v3TotalEvaluations">--</strong></div>
-<div class="metric"><small>ACIERTOS A 5 MIN</small><strong id="v3Wins5">--</strong></div>
-<div class="metric"><small>PRECISIÓN A 5 MIN</small><strong id="v3Accuracy5">--</strong></div>
+  <div class="metric"><small>PRESIÓN 30 SEG.</small><strong id="v4Pressure30">--</strong></div>
+  <div class="metric"><small>ACELERACIÓN</small><strong id="v4Acceleration">--</strong></div>
+  <div class="metric"><small>VARIACIÓN PRECIO</small><strong id="v4Variation">--</strong></div>
+  <div class="metric"><small>DIVERGENCIA</small><strong id="v4Divergence">--</strong></div>
 </div>
-<div class="period-grid" id="v3Horizons"></div>
-<p class="muted" id="v3Updated">Esperando resumen V3...</p>
-<p class="muted" id="v3Status">Panel independiente. Sin operaciones financieras.</p>
+
+<h4>Motivos de la alerta</h4>
+<div id="v4Reasons" class="v4-reasons">Esperando análisis...</div>
+<p class="muted">Última actualización: <span id="v4Updated">--</span></p>
+<p class="muted" id="v4Note">Indicadores experimentales. Sin operaciones financieras.</p>
+
+<h4>📊 Proyección experimental BTC · 24 horas</h4>
+<div class="v4-proy-grid">
+  <div class="v4-proy-stat">
+    <small>BTC EN VIVO · MERCADO</small>
+    <strong id="v4ProjectionLivePrice">Esperando mercado...</strong>
+    <small id="v4ProjectionDifference">Diferencia frente a referencia: --</small>
+  </div>
+</div>
+
+<div class="metrics">
+  <div class="metric">
+    <small>PRECIO DE REFERENCIA</small>
+    <strong id="v4ProjectionBase">--</strong>
+  </div>
+  <div class="metric">
+    <small>ESTIMACIÓN HORA 24</small>
+    <strong id="v4Projection24">--</strong>
+  </div>
+  <div class="metric">
+    <small>ESTADO DE PROYECCIÓN</small>
+    <strong id="v4ProjectionStatus">ESPERANDO</strong>
+  </div>
+</div>
+<p class="muted" id="v4ProjectionUpdated">Esperando proyección...</p>
+
+<div class="v4-proy-legend">
+  <span><i class="v4-proy-dot" style="background:#38c9ff"></i>Precio estimado</span>
+  <span><i class="v4-proy-dot" style="background:#f5b942"></i>Precio de referencia</span>
+  <span><i class="v4-proy-dot" style="background:#8da3bd"></i>Rango de incertidumbre</span>
+</div>
+<svg id="v4ProjectionChart" class="v4-proy-chart"
+     viewBox="0 0 1000 330" role="img"
+     aria-label="Proyección experimental de Bitcoin para las próximas 24 horas"></svg>
+<div style="overflow-x:auto;">
+<table class="v4-proy-table" style="width:100%;border-collapse:collapse;min-width:680px;">
+<thead>
+<tr>
+<th>Hora</th>
+<th>Objetivo local</th>
+<th>Estimación USD</th>
+<th>Rango mínimo</th>
+<th>Rango máximo</th>
+<th>Precio real observado</th>
+</tr>
+</thead>
+<tbody id="v4ProjectionRows">
+<tr><td colspan="6">Cargando proyecciones...</td></tr>
+</tbody>
+</table>
+</div>
+<p class="muted" id="v4ProjectionNote">
+Estimaciones experimentales; no son probabilidades ni garantías de precio.
+</p>
+
+<h4>📈 Evaluaciones históricas de proyecciones BTC</h4>
+<p class="muted" id="v4EvaluationNote">
+Cargando evaluaciones históricas...
+</p>
+<div style="overflow-x:auto;">
+<table class="v4-proy-table" style="width:100%;border-collapse:collapse;min-width:600px;">
+<thead>
+<tr>
+<th>Hora proyectada</th>
+<th>Objetivo local</th>
+<th>Precio estimado</th>
+<th>Precio real</th>
+<th>Error absoluto</th>
+</tr>
+</thead>
+<tbody id="v4EvaluationRows">
+<tr><td colspan="5">Cargando evaluaciones...</td></tr>
+</tbody>
+</table>
+</div>
+
 </section>
 
 <div class="card analysis-card">
@@ -427,6 +566,9 @@ COMPRAR: -- · VENDER: -- · NEUTRO: -- · ATRASADAS: --
 <p>Divisa: USD</p>
 <p class="muted">Datos de mercado: Binance en vivo · CoinGecko como respaldo.</p>
 </div>
+
+
+
 </main>
 <script>
 let precioBTC=0;
@@ -1222,6 +1364,7 @@ setInterval(obtenerAnalisis,60000);
 // Radar principal actualizado por WebSocket.
 </script>  <script src="./radar_principal_ws.js" defer></script>
 <script src="./integrar_radar_principal_ws.js" defer></script>
-<script src="./panel_v3.js" defer></script>
+<script src="./panel_v4.js" defer></script>
+
 </body>
 </html>
