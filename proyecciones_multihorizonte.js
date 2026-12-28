@@ -7,10 +7,10 @@
   const INTERVALO = 60000;
 
   const PERIODOS = [
-    { id: "1h", nombre: "1 HORA", descripcion: "Corto plazo" },
-    { id: "1sem", nombre: "7 DÍAS", descripcion: "Proyección semanal" },
-    { id: "1mes", nombre: "1 MES", descripcion: "Mediano plazo" },
-    { id: "1ano", nombre: "1 AÑO", descripcion: "Largo plazo" }
+    { id: "1h", nombre: "1 HORA", descripcion: "Corto plazo", factorMomentum: 0.08, factorPuntuacion: 0.0015, limite: 0.015 },
+    { id: "1sem", nombre: "7 DÍAS", descripcion: "Proyección semanal", factorMomentum: 0.12, factorPuntuacion: 0.006, limite: 0.06 },
+    { id: "1mes", nombre: "1 MES", descripcion: "Mediano plazo", factorMomentum: 0.12, factorPuntuacion: 0.008, limite: 0.10 },
+    { id: "1ano", nombre: "1 AÑO", descripcion: "Largo plazo", factorMomentum: 0.10, factorPuntuacion: 0.012, limite: 0.20 }
   ];
 
   const $ = id => document.getElementById(id);
@@ -116,6 +116,32 @@
     });
   }
 
+  function calcularPrecioEstimado(precioActual, d, periodo, atrasado) {
+    const precio = Number(precioActual);
+    const momentum = Number(d.momentum_pct);
+    const puntuacion = Number(d.puntuacion);
+
+    if (
+      atrasado ||
+      !Number.isFinite(precio) || precio <= 0 ||
+      !Number.isFinite(momentum) ||
+      !Number.isFinite(puntuacion)
+    ) {
+      return null;
+    }
+
+    const movimiento =
+      momentum * periodo.factorMomentum +
+      puntuacion * periodo.factorPuntuacion;
+
+    const ajuste = Math.max(
+      -periodo.limite,
+      Math.min(periodo.limite, movimiento / 100)
+    );
+
+    return precio * (1 + ajuste);
+  }
+
   function mostrar(data) {
     const grid = $("multiProyGrid");
     const estado = $("multiProyEstado");
@@ -170,7 +196,16 @@
         ? "DATOS DESACTUALIZADOS"
         : "Datos vigentes según el motor";
 
-      tarjeta.append(senal, puntuacion, detalles, frescura);
+      const estimacion = calcularPrecioEstimado(
+        data.precio_actual_usd, d, periodo, atrasado
+      );
+      const precioEstimado = document.createElement("strong");
+      precioEstimado.className = "multi-proy-estimado";
+      precioEstimado.textContent = estimacion === null
+        ? "Precio promedio estimado: --"
+        : "Precio promedio estimado: $" + formato(estimacion);
+
+      tarjeta.append(senal, puntuacion, precioEstimado, detalles, frescura);
       grid.appendChild(tarjeta);
     });
 
